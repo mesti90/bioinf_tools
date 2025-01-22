@@ -31,6 +31,8 @@ def calculate_N(fa, N, output):
 		g.write(f"N{N}\n{res}\n")
 	msg(f"Ready with {output}")
 
+
+
 def main():
 	pargs = parse_args()
 	genome = pargs.g if pargs.g else get_basename(pargs.a)

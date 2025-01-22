@@ -1,5 +1,20 @@
 from basic_functions import *
 
+def is_seqtk_installed():
+	try:
+		result = subprocess.run(["seqtk"], capture_output=True)
+		if "comp" in str(result.stderr):
+			return True
+		print(f"Error: seqtk is not installed")
+		return False
+	except FileNotFoundError:
+		print("seqtk is not installed. Please install this software.")
+		return False
+	except subprocess.CalledProcessError as e:
+		print(f"Error checking seqtk installation")
+		return False
+	
+
 def parse_args():
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -8,14 +23,8 @@ def parse_args():
 	parser.add_argument("-o", help="Output file, default: types/gc_content/<genome>.gc_content.tsv")
 	return parser.parse_args()
 
-def gc_content(genome: str, assembly: str, gc_out_file: str) -> None:
+def gc_content(genome, assembly, gc_out_file):
 	'''Calculates GC content of a genome assembly and writes to output file.'''
-	if os.path.isfile(gc_out_file):
-		msg(f"GC analysis for {genome} is already done, skipping")
-		return
-	if not os.path.isfile(assembly):
-		msg(f"ERROR: GC analysis of {assembly} went wrong, non-existing file")
-		return
 	comp = read_cmd(f"seqtk comp {assembly}").split("\n")
 	total_length, total_gc = 0, 0
 	for row in comp:
@@ -25,23 +34,19 @@ def gc_content(genome: str, assembly: str, gc_out_file: str) -> None:
 	gc_content = total_gc / total_length if total_length else 0
 	with open(gc_out_file,"w") as g:
 		g.write(f"{gc_content:.3f}\n")
-
-def read_gc_content(genome: str) -> dict:
-	'''Reads the GC content from a specified file. Returns None if the file does not exist.'''
-	gc_out_file = os.path.join(config["gc_out"],f"{genome}.gc_content.tsv")
-	if os.path.isfile(gc_out_file):
-		gc = open(gc_out_file).read().strip()
-	else:
-		gc = None
-	return {"gc_content": gc}
+	msg(f"Ready with {gc_out_file}")
 
 def main():
+	if not is_seqtk_installed():
+		return
 	pargs = parse_args()
 	genome = pargs.g if pargs.g else get_basename(pargs.a)
 	outfile = pargs.o if pargs.o else f"types/gc_content/{genome}.gc_content.tsv"
 	mkdir_force(Path(outfile).parent)
-	
-	calculate_N(pargs.a, pargs.N, outfile)
+	if os.path.isfile(gc_out_file):
+		msg(f"GC analysis for {genome} is already done, skipping")
+		return
+	gc_content(genome, pargs.a, outfile)
 
 if __name__ == "__main__":
 	main()

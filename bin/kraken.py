@@ -85,5 +85,7 @@ def main():
 	# Process kraken2 report
 	process_kraken_report(pargs.g, kraken_report, kraken_out)
 
+
+
 if __name__ == "__main__":
 	main()
