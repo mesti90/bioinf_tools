@@ -8,9 +8,13 @@ import pandas as pd
 
 
 def read_cmd(cmd):
-	"""Executes cmd and returns its output
+	"""Executes cmd and returns its output"""
 	msg(cmd)
 	return subprocess.check_output(cmd,shell=True,universal_newlines=True).strip()
+
+def mkdir_force(path):
+	Path(path).mkdir(parents=True, exist_ok=True)
+
 
 def msg(txt, onscreen=True):
 	"""Logs and prints txt"""
