@@ -3,8 +3,8 @@ from basic_functions import *
 def parse_args():
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-g", help="Genome name",required=True)
 	parser.add_argument("-a", help="Assembly file",required=True)
+	parser.add_argument("-g", help="Genome name. Default: basename of the assembly file")
 	parser.add_argument("-o", help="Output dir",default="result/kraken")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/kraken")
 	parser.add_argument("-db", help="Kraken database", default="/node8_R10/kintses_lab/databases/kraken2/bacteria_v230502/")
@@ -55,12 +55,13 @@ def process_kraken_report(genome, kraken_report, kraken_out):
 					for ix, key in enumerate(fieldnames[1:], start = 4):
 						outrow[key] = f"{outrow[key]}|{block[ix].strip()}"
 		wtr.writerow(outrow)
+	msg(f"Ready with {kraken_out}")
 
 def main():
-  if not is_kraken2_installed():
-    return
+	if not is_kraken2_installed():
+		return
 	pargs = parse_args()
-	genome = pargs.g
+	genome = pargs.g if pargs.g else get_basename(pargs.a)
 	
 	# Ensure required directories exist
 	for path in [pargs.tmp, pargs.o]:
@@ -82,7 +83,7 @@ def main():
 		run_kraken(pargs.a, kraken_raw, kraken_report, pargs.db, pargs.n)
 
 	# Process kraken2 report
-	process_kraken_report()
+	process_kraken_report(pargs.g, kraken_report, kraken_out)
 
 if __name__ == "__main__":
-  main()
+	main()

@@ -32,17 +32,17 @@ def sysexec(cmd):
 	"""Prints and executes cmd"""
 	msg(f"Executing {cmd}")
 	try:
-        	subprocess.run(cmd, shell=True, check=True, text=True)
-    	except subprocess.CalledProcessError as e:
-        	msg(f"System command failed with error: {e}", log_level=logging.ERROR)
-        	raise
+		subprocess.run(cmd, shell=True, check=True, text=True)
+	except subprocess.CalledProcessError as e:
+		msg(f"System command failed with error: {e}", log_level=logging.ERROR)
+		raise
 
 def init_logging(log_dir="Logging", log_level=logging.INFO):
 	"""
 	Initialize logging for the application.
 	"""
 	mkdir_force(log_dir, exist_ok=True)
-	log_filename = os.path.join(log_dir, f"{Path(sys.argv[0]).stem}_{time.strftime('%Y%m%d%H%M%S').log"))
+	log_filename = os.path.join(log_dir, f"{Path(sys.argv[0]).stem}_{time.strftime('%Y%m%d%H%M%S')}.log")
 	logging.basicConfig(
 		format='%(asctime)s. %(levelname)s: %(message)s',
 		filename=log_filename,
@@ -51,6 +51,18 @@ def init_logging(log_dir="Logging", log_level=logging.INFO):
 	)
 	print(f"Run started, logging to {log_filename}")
 
+def get_basename(f):
+	"""Removes ".gz" and the last extension from the file name"""
+	fname = f[:-3] if f.endswith(".gz") else f
+	return Path(fname).stem
+
+def smartfloat(x, default=0.0):
+	'''Converts input to float; returns the default value on failure.'''
+	try:
+		return float(x)
+	except (ValueError, TypeError):
+		return 0.0
+
 if __name__ == "__main__":
 	init_logging()
- 	msg("Basic functions script initialized", onscreen=True)
+	msg("Basic functions script initialized", onscreen=True)
