@@ -9,31 +9,40 @@ import pandas as pd
 
 def read_cmd(cmd):
 	"""Executes cmd and returns its output"""
-	msg(cmd)
-	return subprocess.check_output(cmd,shell=True,universal_newlines=True).strip()
+	msg(f"Executing: {cmd}")
+	try:
+		result = subprocess.run(cmd, shell=True, text=True, capture_output=True, check=True)
+		return result.stdout.strip()
+	except subprocess.CalledProcessError as e:
+		msg(f"Command failed with error: {e}", log_level=logging.ERROR)
+		raise
 
 def mkdir_force(path):
+	"""Creates a directory and all its parent dirs if they don't exist"""
 	Path(path).mkdir(parents=True, exist_ok=True)
 
 
-def msg(txt, onscreen=True):
-	"""Logs and prints txt"""
-	logging.info(txt)
+def msg(txt, onscreen=True, log_level=logging.INFO):
+	"""Logs and prints txt. onscreen: whether to print the message to the console. log_level: logging.INFO or logging.ERROR"""
+	logging.log(log_level, txt)
 	if onscreen:
 		print(f'{time.strftime("%H:%M:%S")} {txt}')
 
 def sysexec(cmd):
-	"""Prints and executes cmd
-	msg(cmd)
-	os.system(cmd)
+	"""Prints and executes cmd"""
+	msg(f"Executing {cmd}")
+	try:
+        	subprocess.run(cmd, shell=True, check=True, text=True)
+    	except subprocess.CalledProcessError as e:
+        	msg(f"System command failed with error: {e}", log_level=logging.ERROR)
+        	raise
 
-def init_logging():
+def init_logging(log_dir="Logging", log_level=logging.INFO):
 	"""
 	Initialize logging for the application.
 	"""
-	log_dir = "Logging"
-	os.makedirs(log_dir, exist_ok=True)
-	log_filename = os.path.join(log_dir, os.path.basename(f"{__file__.replace('.py3', '')}.{time.strftime('%Y%m%d%H%M%S')}.log"))
+	mkdir_force(log_dir, exist_ok=True)
+	log_filename = os.path.join(log_dir, f"{Path(sys.argv[0]).stem}_{time.strftime('%Y%m%d%H%M%S').log"))
 	logging.basicConfig(
 		format='%(asctime)s. %(levelname)s: %(message)s',
 		filename=log_filename,
@@ -41,4 +50,7 @@ def init_logging():
 		datefmt='%Y-%m-%d %H:%M:%S'
 	)
 	print(f"Run started, logging to {log_filename}")
-	logging.info(f"Run started")
+
+if __name__ == "__main__":
+	init_logging()
+ 	msg("Basic functions script initialized", onscreen=True)
