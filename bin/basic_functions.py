@@ -63,6 +63,21 @@ def smartfloat(x, default=0.0):
 	except (ValueError, TypeError):
 		return 0.0
 
+def open_file(filename, mode="rt"):
+	"""
+	Opens a file normally or as a gzip file based on its extension.
+	
+	Args:
+		filename (str): The path to the file.
+		mode (str): The mode in which to open the file. Defaults to 'rt'.
+		
+	Returns:
+		file object: A file handle for reading or writing.
+	"""
+	if filename.endswith(".gz"):
+		return gzip.open(filename, mode)
+	return open(filename, mode)
+
 if __name__ == "__main__":
 	init_logging()
 	msg("Basic functions script initialized", onscreen=True)

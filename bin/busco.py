@@ -1,19 +1,19 @@
 from basic_functions import *
 
-def parse_args():
+def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-a", help="Assembly file",required=True)
+	parser.add_argument("-a", help="Assembly file. Might be fasta or gzipped fasta",required=True)
 	parser.add_argument("-g", help="Genome name. Default: basename of the assembly file")
 	parser.add_argument("-o", help="Output file, default: types/busco/<genome>.tsv")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/busco")
 	parser.add_argument("-d", help="Busco download path",default = "busco_downloads")
 	parser.add_argument("-l", help="Busco lineage name", required=True)
 	parser.add_argument("-n", help="Number of threads", type=int, default=1)
-	return parser.parse_args()
+	return parser.parse_args(args)
 
 
-def is_busco_installed():
+def check_install():
 	try:
 		result = subprocess.run(["busco", "-v"], capture_output=True, text=True, check=True)
 		return True
@@ -25,7 +25,7 @@ def is_busco_installed():
 		return False
 
 
-def run_busco(genome, assembly, busco_final_out):
+def run_analysis(genome, assembly, busco_final_out):
 	busco_result = f"busco_{genome}"
 	busco_resdir = os.path.join(pargs.tmp,busco_result)
 	busco_out_file = os.path.join(busco_resdir,f"short_summary.specific.{pargs.l}.{busco_result}.txt")
@@ -41,10 +41,10 @@ def download_lineage(lineage, path):
 
 
 
-def main():
-	if not is_busco_installed():
+def main(args=None):
+	if not check_install():
 		return
-	pargs = parse_args()
+	pargs = parse_args(args)
 	genome = pargs.g if pargs.g else get_basename(pargs.a)
 	outfile = pargs.o if pargs.o else f"types/busco/{genome}.busco.tsv"
 	
@@ -54,10 +54,10 @@ def main():
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping kraken")
+		msg(f"{outfile} exists, skipping busco")
 		return
 	
-	run_busco(genome, pargs.a, outfile)
+	run_analysis(genome, pargs.a, outfile)
 
 if __name__ == "__main__":
 	main()
