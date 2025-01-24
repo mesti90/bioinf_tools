@@ -12,17 +12,8 @@ def parse_args(args=None):
 	parser.add_argument("-n", help="Number of threads", type=int, default=1)
 	return parser.parse_args(args)
 
-
-def check_install():
-	try:
-		result = subprocess.run(["busco", "-v"], capture_output=True, text=True, check=True)
-		return True
-	except FileNotFoundError:
-		print("Busco is not installed. Please install this software.")
-		return False
-	except subprocess.CalledProcessError as e:
-		print(f"Error checking Busco installation: {e}")
-		return False
+def download_lineage(lineage, path):
+	sysexec(f"busco --download {l} --download_path {d}")
 
 
 def run_analysis(genome, assembly, busco_final_out):
@@ -36,26 +27,38 @@ def run_analysis(genome, assembly, busco_final_out):
 			shutil.move(busco_out_file,busco_final_out)
 	safe_remove(busco_resdir)
 
-def download_lineage(lineage, path):
-	sysexec(f"busco --download {l} --download_path {d}")
-
+def parse_busco(busco_raw, outfile): #TODO
+	with open(busco_raw) as f:
+		row = [img]
+		for line in f:
+			if line[0] == "#":
+				continue
+			line = line.strip()
+			if len(line) < 1:
+				continue
+			if line[0] == "C" or line[0] == "*":
+				continue
+			try:
+				res = int(line.split()[0])
+			except:
+				res = line.split()[0]
+			row.append(res)
+		return row
 
 
 def main(args=None):
-	if not check_install():
+	if not check_install("busco", "busco -v"):
 		return
 	pargs = parse_args(args)
 	genome = pargs.g if pargs.g else get_basename(pargs.a)
 	outfile = pargs.o if pargs.o else f"types/busco/{genome}.busco.tsv"
-	
-	# Ensure required directories exist
-	for path in [pargs.tmp, Path(outfile).parent, pargs.d]:
-		mkdir_force(path)
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping busco")
 		return
+	
+	create_paths(pargs.tmp, Path(outfile).parent, pargs.d)
 	
 	run_analysis(genome, pargs.a, outfile)
 

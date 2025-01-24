@@ -78,6 +78,24 @@ def open_file(filename, mode="rt"):
 		return gzip.open(filename, mode)
 	return open(filename, mode)
 
+def check_install(software, command):
+	try:
+		result = subprocess.run(command.split(), capture_output=True, text=True, check=True)
+		return True
+	except FileNotFoundError:
+		print(f"{software} is not installed. Please install this software.")
+		return False
+	except subprocess.CalledProcessError as e:
+		print(f"Error checking {software} installation: {e}")
+		return False
+
+
+def create_paths(*args):
+	for item in args:
+		mkdir_force(path)
+
+
+
 if __name__ == "__main__":
 	init_logging()
 	msg("Basic functions script initialized", onscreen=True)

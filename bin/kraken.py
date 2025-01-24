@@ -11,19 +11,6 @@ def parse_args(args=None):
 	parser.add_argument("-n", help="Number of threads", type=int, default=1)
 	return parser.parse_args(args)
 
-def check_install():
-	try:
-		result = subprocess.run(["kraken2", "--version"], capture_output=True, text=True, check=True)
-		return True
-	except FileNotFoundError:
-		print("Kraken2 is not installed. Please install this software.")
-		return False
-	except subprocess.CalledProcessError as e:
-		print(f"Error checking Kraken2 installation: {e}")
-		return False
-
-
-
 def run_analysis(assembly,raw,report,db,threads=1):
 	"""Run kraken2 classification"""
 	sysexec(f"kraken2 --db {db} --threads {threads} --output {raw} --report {report} {assembly} > /dev/null 2> /dev/null")
@@ -58,7 +45,7 @@ def process_kraken_report(genome, kraken_report, kraken_out):
 	msg(f"Ready with {kraken_out}")
 
 def main(args=None):
-	if not check_install():
+	if not check_install("kraken2", "kraken2 --version"):
 		return
 	pargs = parse_args(args)
 	genome = pargs.g if pargs.g else get_basename(pargs.a)
@@ -70,15 +57,13 @@ def main(args=None):
 	kraken_raw = f"{kraken_base}.kraken.raw.tsv"
 	kraken_report = f"{kraken_base}.kraken.report.tsv"
 	outfile = pargs.o if pargs.o else f"results/kraken/{genome}.kraken.tsv")
-
-
-	for path in [pargs.tmp, Path(outfile).parent]:
-		mkdir_force(path)
 		
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping kraken")
 		return
+	
+	create_paths(pargs.tmp, Path(outfile).parent)
 	
 	# Run kraken2 if the report file doesn't exist
 	if not os.path.isfile(kraken_report):

@@ -33,10 +33,12 @@ def main(args=None):
 	pargs = parse_args(args)
 	genome = pargs.g if pargs.g else get_basename(pargs.a)
 	outfile = pargs.o if pargs.o else f"types/statN/{genome}.N{pargs.N}.tsv"
-	mkdir_force(Path(outfile).parent)
 	
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping N value calculation for N={pargs.N}")
+		return
+	
+	create_paths(Path(outfile).parent)
 	
 	run_analysis(pargs.a, pargs.N, outfile)
 

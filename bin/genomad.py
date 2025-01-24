@@ -11,17 +11,6 @@ def parse_args(args=None):
 	parser.add_argument("-n", help="Number of threads", type=int, default=1)
 	return parser.parse_args(args)
 
-def check_install():
-	try:
-		result = subprocess.run(["genomad", "--version"], capture_output=True, text=True, check=True)
-		return True
-	except FileNotFoundError:
-		print("Genomad is not installed. Please install this software.")
-		return False
-	except subprocess.CalledProcessError as e:
-		print(f"Error checking genomad installation: {e}")
-		return False
-
 def run_analysis(sample, assembly, outdir, db, threads=1):
 	sysexec(f"genomad end-to-end --conservative --splits 8 --cleanup --quiet -t {threads} {assembly} {outdir} {db}")
 	
@@ -51,7 +40,7 @@ def process_genomad_result(plasmid_file, virus_file, outfile):
 
 
 def main(args=None):
-	if not check_install():
+	if not check_install("genomad", "genomad --version"):
 		return
 	pargs = parse_args(args)
 	genome = pargs.g if pargs.g else get_basename(pargs.a)
@@ -60,14 +49,12 @@ def main(args=None):
 	outfile = pargs.o if pargs.o else f"types/genomad/{genome}.genomad.tsv")
 	tempdir = pargs.tmp if pargs.tmp else f"temp/genomad/{genome}_genomad"
 	
-	
-	for path in [tempdir, Path(outfile).parent]:
-		mkdir_force(path)
-	
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping genomad")
 		return
+	
+	create_paths(tempdir, Path(outfile).parent)
 	
 	plasmid_file = Path(tempdir/f"{sample}_summary/{sample}_plasmid_summary.tsv")
 	virus_file = Path(tempdir/f"{sample}_summary/{sample}_virus_summary.tsv")

@@ -10,16 +10,6 @@ def parse_args(args=None):
 	parser.add_argument("-n", help="Number of threads", type=int, default=1)
 	return parser.parse_args(args)
 
-def check_install():
-	try:
-		result = subprocess.run(["defense-finder", "version"], capture_output=True, text=True, check=True)
-		return True
-	except FileNotFoundError:
-		print("Defense-finder is not installed. Please install this software.")
-		return False
-	except subprocess.CalledProcessError as e:
-		print(f"Error checking defense-finder installation: {e}")
-		return False
 
 
 def run_analysis(assembly, outfolder, threads=1):
@@ -45,7 +35,7 @@ def process_defensefinder_raw(raw, outfile):
 	msg(f"Ready with {outfile}")
 
 def main(args=None):
-	if not check_install():
+	if not check_install("defense-finder", "defense-finder version"):
 		return
 	pargs = parse_args(args)
 	assembly_base = get_basename(pargs.a)
@@ -58,8 +48,7 @@ def main(args=None):
 		return
 	
 	# Ensure required directories exist
-	for path in [pargs.tmp, Path(outfile).parent]:
-		mkdir_force(path)
+	create_paths(pargs.tmp, Path(outfile).parent)
 	
 	# Run kraken2 if the report file doesn't exist
 	if not os.path.isfile(df_raw):

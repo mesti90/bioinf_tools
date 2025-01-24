@@ -1,20 +1,5 @@
 from basic_functions import *
 
-def check_install():
-	try:
-		result = subprocess.run(["seqtk"], capture_output=True)
-		if "comp" in str(result.stderr):
-			return True
-		print(f"Error: seqtk is not installed")
-		return False
-	except FileNotFoundError:
-		print("seqtk is not installed. Please install this software.")
-		return False
-	except subprocess.CalledProcessError as e:
-		print(f"Error checking seqtk installation")
-		return False
-	
-
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -37,17 +22,17 @@ def run_analysis(genome, assembly, gc_out_file):
 	msg(f"Ready with {gc_out_file}")
 
 def main(args=None):
-	if not check_install():
+	if not check_install("seqtk", "seqtk"):
 		return
 	pargs = parse_args(args)
 	genome = pargs.g if pargs.g else get_basename(pargs.a)
 	outfile = pargs.o if pargs.o else f"types/gc_content/{genome}.gc_content.tsv"
 	
-	mkdir_force(Path(outfile).parent)
-	
 	if os.path.isfile(outfile):
 		msg(f"GC analysis for {genome} is already done, skipping")
 		return
+	
+	create_paths(Path(outfile).parent)
 	
 	run_analysis(genome, pargs.a, outfile)
 
