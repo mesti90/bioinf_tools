@@ -1,0 +1,3 @@
+[submodule "cardres_download"]
+	path = cardres_download
+	url = git@github.com:mesti90/cardres_download.git

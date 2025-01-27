@@ -3,12 +3,12 @@ from basic_functions import *
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-a", help="Assembly file. Might be fasta or gzipped fasta",required=True)
-	parser.add_argument("-g", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-o", help="Output file",default="types/genomad/<genome>.tsv")
+	parser.add_argument("-assembly", help="Assembly file. Might be fasta or gzipped fasta",required=True)
+	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
+	parser.add_argument("-output", help="Output file",default="types/genomad/<genome>.tsv")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/genomad/<genome>_genomad")
-	parser.add_argument("-db", help="Genomad database", default="/node8_R10/kintses_lab/databases/genomad/genomad_v1.7")
-	parser.add_argument("-n", help="Number of threads", type=int, default=1)
+	parser.add_argument("-db_path", help="Genomad database", default="/node8_R10/kintses_lab/databases/genomad/genomad_v1.7")
+	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	return parser.parse_args(args)
 
 def run_analysis(sample, assembly, outdir, db, threads=1):
@@ -38,15 +38,20 @@ def process_genomad_result(plasmid_file, virus_file, outfile):
 		all_amr_genes = "|".join(sorted(amr_genes)) if amr_genes else "-"
 		wtr.writerow([pl_length,len(amr_genes),all_amr_genes, vir_length])
 
+def read_output(outfile):
+	return read_oneliner_table(outfile)
+
+def check_install():
+	return check_install_general("genomad", "--version")
 
 def main(args=None):
-	if not check_install("genomad", "genomad --version"):
+	if not check_install():
 		return
 	pargs = parse_args(args)
-	genome = pargs.g if pargs.g else get_basename(pargs.a)
+	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	
 	# File paths
-	outfile = pargs.o if pargs.o else f"types/genomad/{genome}.genomad.tsv")
+	outfile = pargs.output if pargs.output else f"types/genomad/{genome}.genomad.tsv")
 	tempdir = pargs.tmp if pargs.tmp else f"temp/genomad/{genome}_genomad"
 	
 	# Skip processing if output already exists"""
@@ -60,7 +65,7 @@ def main(args=None):
 	virus_file = Path(tempdir/f"{sample}_summary/{sample}_virus_summary.tsv")
 	
 	if not all ([os.path.isfile(x) for x in [plasmid_file, virus_file]]):
-		run_analysis(genome, pargs.a, tempdir, db, threads=1):
+		run_analysis(genome, pargs.assembly, tempdir, db, threads=1):
 	
 	process_genomad_result(plasmid_file, virus_file, outfile)
 

@@ -3,12 +3,12 @@ from basic_functions import *
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-a", help="Assembly file. Might be fasta or gzipped fasta",required=True)
-	parser.add_argument("-g", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-o", help="Output file",default="types/kraken/<GENOME>.kraken.tsv")
+	parser.add_argument("-assembly", help="Assembly file. Might be fasta or gzipped fasta",required=True)
+	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
+	parser.add_argument("-output", help="Output file",default="types/kraken/<GENOME>.kraken.tsv")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/kraken")
-	parser.add_argument("-db", help="Kraken database", default="/node8_R10/kintses_lab/databases/kraken2/bacteria_v230502/")
-	parser.add_argument("-n", help="Number of threads", type=int, default=1)
+	parser.add_argument("-db_path", help="Kraken database", default="/node8_R10/kintses_lab/databases/kraken2/bacteria_v230502/")
+	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	return parser.parse_args(args)
 
 def run_analysis(assembly,raw,report,db,threads=1):
@@ -44,11 +44,17 @@ def process_kraken_report(genome, kraken_report, kraken_out):
 		wtr.writerow(outrow)
 	msg(f"Ready with {kraken_out}")
 
+def read_output(outfile):
+	return read_oneliner_table(outfile)
+
+def check_install():
+	return check_install_general("kraken2","--version")
+
 def main(args=None):
-	if not check_install("kraken2", "kraken2 --version"):
+	if not check_install():
 		return
 	pargs = parse_args(args)
-	genome = pargs.g if pargs.g else get_basename(pargs.a)
+	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	
 	# Ensure required directories exist
 
@@ -56,7 +62,7 @@ def main(args=None):
 	kraken_base = os.path.join(pargs.tmp, genome)
 	kraken_raw = f"{kraken_base}.kraken.raw.tsv"
 	kraken_report = f"{kraken_base}.kraken.report.tsv"
-	outfile = pargs.o if pargs.o else f"results/kraken/{genome}.kraken.tsv")
+	outfile = pargs.output if pargs.output else f"results/kraken/{genome}.kraken.tsv")
 		
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
@@ -67,10 +73,10 @@ def main(args=None):
 	
 	# Run kraken2 if the report file doesn't exist
 	if not os.path.isfile(kraken_report):
-		run_analysis(pargs.a, kraken_raw, kraken_report, pargs.db, pargs.n)
+		run_analysis(pargs.assembly, kraken_raw, kraken_report, pargs.db_path, pargs.threads)
 
 	# Process kraken2 report
-	process_kraken_report(pargs.g, kraken_report, outfile)
+	process_kraken_report(genome, kraken_report, outfile)
 
 
 

@@ -78,9 +78,9 @@ def open_file(filename, mode="rt"):
 		return gzip.open(filename, mode)
 	return open(filename, mode)
 
-def check_install(software, command):
+def check_install_general(software, args=""):
 	try:
-		result = subprocess.run(command.split(), capture_output=True, text=True, check=True)
+		result = subprocess.run([software] + args.split(), capture_output=True, text=True, check=True)
 		return True
 	except FileNotFoundError:
 		print(f"{software} is not installed. Please install this software.")
@@ -95,6 +95,13 @@ def create_paths(*args):
 		mkdir_force(path)
 
 
+def get_file_content(filename):
+	with open_file(filename) as f:
+		return f.read().strip()
+
+def read_oneliner_table(fname, sep="\t"):
+	df = pd.read_csv(fname, sep=sep)
+	return dict(zip(df.iloc[0], df.iloc[1]))
 
 if __name__ == "__main__":
 	init_logging()

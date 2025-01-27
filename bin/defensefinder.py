@@ -34,14 +34,20 @@ def process_defensefinder_raw(raw, outfile):
 		wtr.writerow([len(types), all_types, len(subtypes), all_subtypes])
 	msg(f"Ready with {outfile}")
 
+def read_output(outfile):
+	return read_oneliner_table(outfile)
+
+def check_install():
+	return check_install_general("defense-finder", "version")
+
 def main(args=None):
-	if not check_install("defense-finder", "defense-finder version"):
+	if not check_install():
 		return
 	pargs = parse_args(args)
-	assembly_base = get_basename(pargs.a)
-	genome = pargs.g if pargs.g else assembly_base
-	outfile = pargs.o if pargs.o else f"results/defensefinder/{genome}.defensefinder.tsv")
-	df_raw = os.path.join(df_path,f"{assembly_base}_defense_finder_systems.tsv")
+	assembly_base = get_basename(pargs.assembly)
+	genome = pargs.genome if pargs.genome else assembly_base
+	outfile = pargs.output if pargs.output else f"results/defensefinder/{genome}.defensefinder.tsv")
+	df_raw = os.path.join(df_path,f"{genome}_defense_finder_systems.tsv")
 	
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping defensefinder")
@@ -52,7 +58,7 @@ def main(args=None):
 	
 	# Run kraken2 if the report file doesn't exist
 	if not os.path.isfile(df_raw):
-		run_analysis(pargs.a, pargs.tmp, threads)
+		run_analysis(pargs.assembly, pargs.tmp, threads)
 
 	# Process kraken2 report
 	process_defensefinder_raw(df_raw, outfile)

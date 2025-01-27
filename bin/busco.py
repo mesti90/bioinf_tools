@@ -3,17 +3,18 @@ from basic_functions import *
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-a", help="Assembly file. Might be fasta or gzipped fasta",required=True)
-	parser.add_argument("-g", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-o", help="Output file, default: types/busco/<genome>.tsv")
+	parser.add_argument("-assembly", help="Assembly file. Only fasta supported",required=True)
+	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
+	parser.add_argument("-output", help="Output file, default: types/busco/<genome>.tsv")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/busco")
-	parser.add_argument("-d", help="Busco download path",default = "busco_downloads")
-	parser.add_argument("-l", help="Busco lineage name", required=True)
-	parser.add_argument("-n", help="Number of threads", type=int, default=1)
+	parser.add_argument("-db_path", help="Busco download path",default = "busco_downloads")
+	parser.add_argument("-db_name", help="Busco lineage name", required=True)
+	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	return parser.parse_args(args)
 
 def download_lineage(lineage, path):
-	sysexec(f"busco --download {l} --download_path {d}")
+	if not os.path.isdir(f"{path}/lineages/{lineage}"):
+		sysexec(f"busco --download {lineage} --download_path {path}")
 
 
 def run_analysis(genome, assembly, busco_final_out):
@@ -28,39 +29,39 @@ def run_analysis(genome, assembly, busco_final_out):
 	safe_remove(busco_resdir)
 
 def parse_busco(busco_raw, outfile): #TODO
+	res = None
 	with open(busco_raw) as f:
-		row = [img]
 		for line in f:
-			if line[0] == "#":
-				continue
 			line = line.strip()
-			if len(line) < 1:
+			if not len(line) or line[0] == "#":
 				continue
-			if line[0] == "C" or line[0] == "*":
-				continue
-			try:
-				res = int(line.split()[0])
-			except:
-				res = line.split()[0]
-			row.append(res)
-		return row
+			if line[0] == "C":
+				res = line.split("[")[0].split(":")[1].strip("%")
+				break
+	with open(outfile, "w") as g:
+		g.write(res)
 
+def read_output(outfile):
+	return {"busco": get_file_content(outfile)}
+
+def check_install():
+	return check_install_general("busco", "-v")
 
 def main(args=None):
-	if not check_install("busco", "busco -v"):
+	if not check_install():
 		return
 	pargs = parse_args(args)
-	genome = pargs.g if pargs.g else get_basename(pargs.a)
-	outfile = pargs.o if pargs.o else f"types/busco/{genome}.busco.tsv"
+	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
+	outfile = pargs.output if pargs.output else f"types/busco/{genome}.busco.tsv"
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping busco")
 		return
 	
-	create_paths(pargs.tmp, Path(outfile).parent, pargs.d)
+	create_paths(pargs.tmp, Path(outfile).parent, pargs.db_path)
 	
-	run_analysis(genome, pargs.a, outfile)
+	run_analysis(genome, pargs.assembly, outfile)
 
 if __name__ == "__main__":
 	main()

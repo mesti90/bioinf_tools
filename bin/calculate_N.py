@@ -3,9 +3,9 @@ from basic_functions import *
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-g", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-a", help="Assembly file.  Might be fasta or gzipped fasta",required=True)
-	parser.add_argument("-o", help="Output file, default: types/statN/<genome>.<Nval>.tsv")
+	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
+	parser.add_argument("-assembly", help="Assembly file.  Might be fasta or gzipped fasta",required=True)
+	parser.add_argument("-output", help="Output file, default: types/statN/<genome>.<Nval>.tsv")
 	parser.add_argument("-N", help="N value to count", required=True, type=int)
 	return parser.parse_args(args)
 
@@ -27,12 +27,14 @@ def run_analysis(fa, N, output):
 		g.write(f"N{N}\n{res}\n")
 	msg(f"Ready with {output}")
 
+def read_output(output):
+	return {f"N{pargs.N}": get_file_content(output)}
 
 
 def main(args=None):
 	pargs = parse_args(args)
-	genome = pargs.g if pargs.g else get_basename(pargs.a)
-	outfile = pargs.o if pargs.o else f"types/statN/{genome}.N{pargs.N}.tsv"
+	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
+	outfile = pargs.output if pargs.output else f"types/statN/{genome}.N{pargs.N}.tsv"
 	
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping N value calculation for N={pargs.N}")
@@ -40,7 +42,7 @@ def main(args=None):
 	
 	create_paths(Path(outfile).parent)
 	
-	run_analysis(pargs.a, pargs.N, outfile)
+	run_analysis(pargs.assembly, pargs.N, outfile)
 
 if __name__ == "__main__":
 	main()
