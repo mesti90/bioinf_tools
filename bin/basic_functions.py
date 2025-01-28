@@ -1,5 +1,7 @@
 #!/usr/bin/python
 
+#Dockerfile: bioinf_base
+
 import argparse, csv, subprocess, multiprocessing as mp, os, shutil, glob, time, logging, sys
 from pathlib import Path
 from itertools import *
@@ -7,15 +9,35 @@ from collections import *
 import pandas as pd
 
 
-def read_cmd(cmd):
+
+
+def read_cmd(cmd, container = None):
 	"""Executes cmd and returns its output"""
-	msg(f"Executing: {cmd}")
+	msg(f"Executing {cmd}")
 	try:
 		result = subprocess.run(cmd, shell=True, text=True, capture_output=True, check=True)
 		return result.stdout.strip()
 	except subprocess.CalledProcessError as e:
 		msg(f"Command failed with error: {e}", log_level=logging.ERROR)
 		raise
+
+def run_command(cmd, container = None, bind = ["/node10_R10","/node8_R10"], capture_output = False):
+	"""Prints and executes cmd"""
+	message = f"Executing {cmd}"
+	if container is not None:
+		message += f" within singularity container: {container}"
+		bind_option = " ".join([f"--bind {host}:{container}" for host, container in binds])
+		cmd = f"singularity exec {bind_option} {container} {cmd}"
+	msg(message)
+	try:
+		result = subprocess.run(cmd, shell=True, check=True, text=True, capture_output=capture_output)
+		if capture_output:
+			return result.stdout.strip()
+	except subprocess.CalledProcessError as e:
+		msg(f"System command failed with error: {e}", log_level=logging.ERROR)
+		raise
+
+
 
 def mkdir_force(path):
 	"""Creates a directory and all its parent dirs if they don't exist"""
@@ -27,15 +49,6 @@ def msg(txt, onscreen=True, log_level=logging.INFO):
 	logging.log(log_level, txt)
 	if onscreen:
 		print(f'{time.strftime("%H:%M:%S")} {txt}')
-
-def sysexec(cmd):
-	"""Prints and executes cmd"""
-	msg(f"Executing {cmd}")
-	try:
-		subprocess.run(cmd, shell=True, check=True, text=True)
-	except subprocess.CalledProcessError as e:
-		msg(f"System command failed with error: {e}", log_level=logging.ERROR)
-		raise
 
 def init_logging(log_dir="Logging", log_level=logging.INFO):
 	"""
@@ -78,12 +91,21 @@ def open_file(filename, mode="rt"):
 		return gzip.open(filename, mode)
 	return open(filename, mode)
 
-def check_install_general(software, args=""):
+def check_install_general(software, args="", container = None):
+	cmd = [software] + args.split()
+	if container is not None:
+		if not os.path.isfile(container):
+			print(f"{container} is not found, please double check")
+			return False
+		cmd = ["singularity", "exec", container] + command
 	try:
 		result = subprocess.run([software] + args.split(), capture_output=True, text=True, check=True)
 		return True
 	except FileNotFoundError:
-		print(f"{software} is not installed. Please install this software.")
+		message = f"{software} is not installed"
+		if container:
+			message += " in container"
+		print(message)
 		return False
 	except subprocess.CalledProcessError as e:
 		print(f"Error checking {software} installation: {e}")

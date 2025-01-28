@@ -1,0 +1,48 @@
+from basic_functions import *
+import importlib
+
+def parse_args(args=None):
+	"""Parse cmdline arguments"""
+	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+	parser.add_argument("-assembly", help="Assembly file. Only fasta supported",required=True)
+	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
+	parser.add_argument("-output", help="Output file, default: proteins/<genome>.faa.gz")
+	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/emboss_1.0.sif")
+	return parser.parse_args(args)
+
+	
+def run_analysis(assembly, outfile, container):
+	if not os.path.isfile(outfile):
+		run_command(f"getorf {assembly} {outfile}", container = container)
+
+
+def gzip(f):
+	run_command(f"gzip -f {f}")
+
+def check_install():
+	return check_install_general("getorf", "-h", container=pargs.container) and check_install_general("gzip", "-h")
+
+def main(args=None):
+	global pargs
+	pargs = parse_args(args)
+	if not check_install():
+		return
+	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
+	outfile = pargs.output if pargs.output else f"proteins/{genome}.faa.gz"
+	outfile_unzipped = outfile.rsplit(".", 1)[0] if outfile.endswith(".gz") else outfile
+
+	# Skip processing if output already exists"""
+	if os.path.isfile(outfile):
+		msg(f"{outfile} exists, skipping cardres")
+		return
+		
+	create_paths(Path(outfile).parent)
+	
+	if not os.path.isfile(outfile_unzipped):
+		run_analysis(pargs.assembly, outfile, pargs.container)
+	
+	gzip(outfile_unzipped)
+
+if __name__ == "__main__":
+	main()

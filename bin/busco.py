@@ -10,20 +10,20 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="Busco download path",default = "busco_downloads")
 	parser.add_argument("-db_name", help="Busco lineage name", required=True)
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/busco_1.0.sif")
 	return parser.parse_args(args)
 
-def download_lineage(lineage, path):
+def download_lineage(lineage, path, container):
 	if not os.path.isdir(f"{path}/lineages/{lineage}"):
-		sysexec(f"busco --download {lineage} --download_path {path}")
+		run_command(f"busco --download {lineage} --download_path {path}", container=container)
 
 
-def run_analysis(genome, assembly, busco_final_out):
+def run_analysis(genome, assembly, busco_final_out, container, db_path, db_name, tmpdir):
 	busco_result = f"busco_{genome}"
 	busco_resdir = os.path.join(pargs.tmp,busco_result)
 	busco_out_file = os.path.join(busco_resdir,f"short_summary.specific.{pargs.l}.{busco_result}.txt")
 	if not os.path.isfile(busco_out_file) and not os.path.isfile(busco_final_out):
-		cmd = f"busco -f -q -i {assembly} -l {pargs.l} -m genome -o {busco_result} --download_path {pargs.d} --out_path {pargs.tmp} --offline > /dev/null 2> /dev/null"
-		sysexec(cmd)
+		run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline > /dev/null 2> /dev/null", container=container)
 		if os.path.isfile(busco_out_file):
 			shutil.move(busco_out_file,busco_final_out)
 	safe_remove(busco_resdir)
@@ -45,12 +45,13 @@ def read_output(outfile):
 	return {"busco": get_file_content(outfile)}
 
 def check_install():
-	return check_install_general("busco", "-v")
+	return check_install_general("busco", "-v", container=pargs.container)
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/busco/{genome}.busco.tsv"
 
@@ -61,7 +62,7 @@ def main(args=None):
 	
 	create_paths(pargs.tmp, Path(outfile).parent, pargs.db_path)
 	
-	run_analysis(genome, pargs.assembly, outfile)
+	run_analysis(genome, pargs.assembly, outfile,pargs.container, pargs.db_path, pargs.db_name, pargs.tmp)
 
 if __name__ == "__main__":
 	main()

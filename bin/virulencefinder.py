@@ -1,3 +1,4 @@
+#TODO: it's only a stub - if you ever want to run it, please edit
 from basic_functions import *
 
 def parse_args(args=None):
@@ -18,10 +19,10 @@ def install_database(path):
 		mkdir_force(path.parent)
 		if not os.path.isdir(path):
 			os.chdir(path)
-			sysexec("git clone https://bitbucket.org/genomicepidemiology/serotypefinder_db.git")
+			run_command("git clone https://bitbucket.org/genomicepidemiology/serotypefinder_db.git")
 		os.chdir(Path(path/"serotypefinder_db"))
 		if not all(os.path.isfile(f) for f in [f"{pre}.{suf}" for pre in ["H_type", "O_type"] for suf in ["comp.b","length.b","name","seq.b"]]:
-			sysexec(f"python3 ./INSTALL.py")
+			run_command(f"python3 ./INSTALL.py")
 	except:
 		pass
 	finally:
@@ -30,7 +31,7 @@ def install_database(path):
 
 def run_analysis(genome, assembly, db_path, res_path, tmp_path):
 	if not os.path.isfile(Path(res_path/"results_tab.tsv")):
-		sysexec(f"virulencefinder -i {assembly} -p {db_path} -x -o {res_path} -tmp {tmp_path} -q")
+		run_command(f"virulencefinder -i {assembly} -p {db_path} -x -o {res_path} -tmp {tmp_path} -q")
 
 def parse_result(rawfile, outfile):
 	df = pd.read_csv(rawfile,sep="\t")
@@ -52,6 +53,8 @@ def check_install():
 	return check_install_general("serotypefinder", "-h")
 
 def main(args=None):
+	msg("virulencefinder is not installed yet, please consider developing it")
+	exit()
 	if not check_install():
 		return
 	pargs = parse_args(args)

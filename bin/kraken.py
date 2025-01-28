@@ -9,11 +9,12 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/kraken")
 	parser.add_argument("-db_path", help="Kraken database", default="/node8_R10/kintses_lab/databases/kraken2/bacteria_v230502/")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/kraken_1.0.sif")
 	return parser.parse_args(args)
 
-def run_analysis(assembly,raw,report,db,threads=1):
+def run_analysis(assembly,raw,report,db,threads, container):
 	"""Run kraken2 classification"""
-	sysexec(f"kraken2 --db {db} --threads {threads} --output {raw} --report {report} {assembly} > /dev/null 2> /dev/null")
+	run_command(f"kraken2 --db {db} --threads {threads} --output {raw} --report {report} {assembly} > /dev/null 2> /dev/null", container=container)
 
 def process_kraken_report(genome, kraken_report, kraken_out):
 	"""Process Kraken2 report extracting the most frequent taxon."""
@@ -48,12 +49,13 @@ def read_output(outfile):
 	return read_oneliner_table(outfile)
 
 def check_install():
-	return check_install_general("kraken2","--version")
+	return check_install_general("kraken2","--version", container=pargs.container)
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	
 	# Ensure required directories exist
@@ -73,7 +75,7 @@ def main(args=None):
 	
 	# Run kraken2 if the report file doesn't exist
 	if not os.path.isfile(kraken_report):
-		run_analysis(pargs.assembly, kraken_raw, kraken_report, pargs.db_path, pargs.threads)
+		run_analysis(pargs.assembly, kraken_raw, kraken_report, pargs.db_path, pargs.threads, pargs.container)
 
 	# Process kraken2 report
 	process_kraken_report(genome, kraken_report, outfile)

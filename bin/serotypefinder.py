@@ -9,6 +9,7 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/serotypefinder")
 	parser.add_argument("-db_path", help="Serotypefinder download path",default = "databases")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/serotypefinder_1.0.sif")
 	return parser.parse_args(args)
 
 def install_database(path):
@@ -20,10 +21,10 @@ def install_database(path):
 		mkdir_force(path)
 		if not os.path.isdir(path):
 			os.chdir(path)
-			sysexec("git clone https://bitbucket.org/genomicepidemiology/serotypefinder_db.git")
+			run_command("git clone https://bitbucket.org/genomicepidemiology/serotypefinder_db.git")
 		os.chdir(Path(path/"serotypefinder_db"))
 		if not all(os.path.isfile(f) for f in [f"{pre}.{suf}" for pre in ["H_type", "O_type"] for suf in ["comp.b","length.b","name","seq.b"]]:
-			sysexec(f"python3 ./INSTALL.py")
+			run_command(f"python3 ./INSTALL.py")
 	except:
 		pass
 	finally:
@@ -32,7 +33,7 @@ def install_database(path):
 
 def run_analysis(genome, assembly, db_path, res_path, tmp_path):
 	if not os.path.isfile(Path(res_path/"results_tab.tsv")):
-		sysexec(f"serotypefinder -i {assembly} -p {db_path} -x -o {res_path} -tmp {tmp_path} -q")
+		run_command(f"serotypefinder -i {assembly} -p {db_path} -x -o {res_path} -tmp {tmp_path} -q", container=pargs.container)
 
 def parse_result(rawfile, outfile):
 	df = pd.read_csv(rawfile,sep="\t")
@@ -51,7 +52,7 @@ def read_output(outfile):
 	return read_oneliner_table(outfile)
 
 def check_install():
-	return check_install_general("serotypefinder", "-h")
+	return check_install_general("serotypefinder", "-h", container=pargs.container)
 
 def main(args=None):
 	if not check_install():
@@ -62,7 +63,7 @@ def main(args=None):
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping busco")
+		msg(f"{outfile} exists, skipping serotypefinder")
 		return
 	
 	create_paths(pargs.tmp, Path(outfile).parent, pargs.db_path)

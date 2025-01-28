@@ -9,11 +9,12 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir, default=temp/mlst.<db>")
 	parser.add_argument("-db_path", help="Database path",default = "/node8_R10/kintses_lab/databases/mlst/mlst_db/")
 	parser.add_argument("-db_name", help="Database (e.g. ecoli or ecoli_2)", required=True)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/mlst_1.0.sif")
 	return parser.parse_args(args)
 
 
-def run_analysis(assembly, tmpdir, db_path, db_name):
-	sysexec(f"mlst -i {assembly} -x -p {db_path} -o {tmpdir} -t {tmpdir} -s {db_name} -q")
+def run_analysis(assembly, tmpdir, db_path, db_name, container):
+	run_command(f"mlst -i {assembly} -x -p {db_path} -o {tmpdir} -t {tmpdir} -s {db_name} -q", container = container)
 
 def mlst_prevalence(mlst_result_txt, output): #TODO
 	with open(mlst_result_txt) as f:
@@ -33,12 +34,13 @@ def read_output(outfile):
 	return {f"mlst.{pargs.db_name}": get_file_content(outfile)}
 
 def check_install():
-	return check_install_general("mlst", "-h")
+	return check_install_general("mlst", "-h", container=pargs.container)
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/mlst/{genome}.mlst.{pargs.db_name}.tsv"
 	tmpdir = pargs.tmp if pargs.tmp else f"temp/mlst.{pargs.db}"
@@ -54,7 +56,7 @@ def main(args=None):
 	create_paths(tmpdir, Path(outfile).parent)
 	
 	if not all (os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]:
-		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name)
+		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name, pargs.container)
 
 if __name__ == "__main__":
 	main()

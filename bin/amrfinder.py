@@ -8,11 +8,12 @@ def parse_args(args=None):
 	parser.add_argument("-output", help="Output file, default: types/mlst/<genome>.mlst.<db>.tsv")
 	parser.add_argument("-tmp",help="Temporary dir, default=temp/amrfinder")
 	parser.add_argument("-db_name", help="Amrfinder database (Escherichia etc.)", required=True)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/amr_1.0.sif")
 	return parser.parse_args(args)
 
 
-def run_analysis(assembly, tmpdir, db_name, threads, amr_raw):
-	sysexec(f"amrfinder -n {assembly} -O {db_name} --threads {threads} -q -o {amr_raw}")
+def run_analysis(assembly, tmpdir, db_name, threads, amr_raw, container):
+	run_command(f"amrfinder -n {assembly} -O {db_name} --threads {threads} -q -o {amr_raw}", pargs.container)
 
 def parse_result(amr_raw, outfile): #TODO
 	df = pd.read_csv(amr_raw, sep="\t")
@@ -24,7 +25,7 @@ def read_output(outfile):
 	return {f"amrfinder": None}
 
 def check_install():
-	return check_install_general("amrfinder", "-h")
+	return check_install_general("amrfinder", "-h", container=pargs.container)
 
 
 def main(args=None):
@@ -46,7 +47,7 @@ def main(args=None):
 	create_paths(tmpdir, Path(outfile).parent)
 	
 	if not all (os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]:
-		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name)
+		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name, pargs.container)
 
 if __name__ == "__main__":
 	main()

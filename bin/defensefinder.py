@@ -3,17 +3,18 @@ from basic_functions import *
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-a", help="Assembly file. Might be fasta or gzipped fasta",required=True)
-	parser.add_argument("-g", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-o", help="Output file. Default=result/defensefinder/<genome>.tsv")
+	parser.add_argument("-assembly", help="Assembly file. Might be fasta or gzipped fasta",required=True)
+	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
+	parser.add_argument("-output", help="Output file. Default=result/defensefinder/<genome>.tsv")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/defensefinder/")
-	parser.add_argument("-n", help="Number of threads", type=int, default=1)
+	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/defensefinder_1.0.sif")
 	return parser.parse_args(args)
 
 
 
-def run_analysis(assembly, outfolder, threads=1):
-	sysexec(f"defense-finder run -o {outfolder} -w {threads} {assembly} > /dev/null 2> /dev/null")
+def run_analysis(assembly, outfolder, threads, container):
+	run_command(f"defense-finder run -o {outfolder} -w {threads} {assembly} > /dev/null 2> /dev/null", container=container)
 
 
 def process_defensefinder_raw(raw, outfile):
@@ -38,12 +39,13 @@ def read_output(outfile):
 	return read_oneliner_table(outfile)
 
 def check_install():
-	return check_install_general("defense-finder", "version")
+	return check_install_general("defense-finder", "version", pargs.container)
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	assembly_base = get_basename(pargs.assembly)
 	genome = pargs.genome if pargs.genome else assembly_base
 	outfile = pargs.output if pargs.output else f"results/defensefinder/{genome}.defensefinder.tsv")
@@ -58,7 +60,7 @@ def main(args=None):
 	
 	# Run kraken2 if the report file doesn't exist
 	if not os.path.isfile(df_raw):
-		run_analysis(pargs.assembly, pargs.tmp, threads)
+		run_analysis(pargs.assembly, pargs.tmp, pargs.threads, pargs.container)
 
 	# Process kraken2 report
 	process_defensefinder_raw(df_raw, outfile)

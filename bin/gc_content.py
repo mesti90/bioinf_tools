@@ -8,9 +8,9 @@ def parse_args(args=None):
 	parser.add_argument("-output", help="Output file, default: types/gc_content/<genome>.gc_content.tsv")
 	return parser.parse_args(args)
 
-def run_analysis(genome, assembly, gc_out_file):
+def run_analysis(genome, assembly, gc_out_file, container):
 	'''Calculates GC content of a genome assembly and writes to output file.'''
-	comp = read_cmd(f"seqtk comp {assembly}").split("\n")
+	comp = run_command(f"seqtk comp {assembly}", container=container, capture_output = True).split("\n")
 	total_length, total_gc = 0, 0
 	for row in comp:
 		block = row.split()
@@ -26,12 +26,13 @@ def read_output(outfile):
 	return {"gc_content": get_file_content(outfile)}
 
 def check_install():
-	return check_install_general("seqtk")
+	return check_install_general("seqtk", container=pargs.container)
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/gc_content/{genome}.gc_content.tsv"
 	
@@ -41,7 +42,7 @@ def main(args=None):
 	
 	create_paths(Path(outfile).parent)
 	
-	run_analysis(genome, pargs.assembly, outfile)
+	run_analysis(genome, pargs.assembly, outfile, pargs.container)
 
 if __name__ == "__main__":
 	main()

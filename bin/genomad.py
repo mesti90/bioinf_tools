@@ -9,10 +9,11 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/genomad/<genome>_genomad")
 	parser.add_argument("-db_path", help="Genomad database", default="/node8_R10/kintses_lab/databases/genomad/genomad_v1.7")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/genomad_1.0.sif")
 	return parser.parse_args(args)
 
-def run_analysis(sample, assembly, outdir, db, threads=1):
-	sysexec(f"genomad end-to-end --conservative --splits 8 --cleanup --quiet -t {threads} {assembly} {outdir} {db}")
+def run_analysis(sample, assembly, outdir, db, threads=1, container):
+	run_command(f"genomad end-to-end --conservative --splits 8 --cleanup --quiet -t {threads} {assembly} {outdir} {db}", container=container)
 	
 
 def process_genomad_result(plasmid_file, virus_file, outfile):
@@ -42,12 +43,13 @@ def read_output(outfile):
 	return read_oneliner_table(outfile)
 
 def check_install():
-	return check_install_general("genomad", "--version")
+	return check_install_general("genomad", "--version", container=pargs.container)
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	
 	# File paths
@@ -65,7 +67,7 @@ def main(args=None):
 	virus_file = Path(tempdir/f"{sample}_summary/{sample}_virus_summary.tsv")
 	
 	if not all ([os.path.isfile(x) for x in [plasmid_file, virus_file]]):
-		run_analysis(genome, pargs.assembly, tempdir, db, threads=1):
+		run_analysis(genome, pargs.assembly, tempdir, pargs.db_path, threads=1, pargs.container)
 	
 	process_genomad_result(plasmid_file, virus_file, outfile)
 
