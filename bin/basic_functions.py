@@ -7,6 +7,8 @@ from pathlib import Path
 from itertools import *
 from collections import *
 import pandas as pd
+import gzip
+from Bio import SeqIO
 
 
 
@@ -91,13 +93,17 @@ def open_file(filename, mode="rt"):
 		return gzip.open(filename, mode)
 	return open(filename, mode)
 
+def remove_gz(filename):
+	"""Remove .gz from the end of the filename if present."""
+	return filename[:-3] if filename.endswith(".gz") else filename
+
 def check_install_general(software, args="", container = None):
 	cmd = [software] + args.split()
 	if container is not None:
 		if not os.path.isfile(container):
 			print(f"{container} is not found, please double check")
 			return False
-		cmd = ["singularity", "exec", container] + command
+		cmd = ["singularity", "exec", container] + cmd
 	try:
 		result = subprocess.run([software] + args.split(), capture_output=True, text=True, check=True)
 		return True
@@ -114,7 +120,7 @@ def check_install_general(software, args="", container = None):
 
 def create_paths(*args):
 	for item in args:
-		mkdir_force(path)
+		mkdir_force(item)
 
 
 def get_file_content(filename):
@@ -124,6 +130,30 @@ def get_file_content(filename):
 def read_oneliner_table(fname, sep="\t"):
 	df = pd.read_csv(fname, sep=sep)
 	return dict(zip(df.iloc[0], df.iloc[1]))
+
+def filter_args(parser, args):
+	'''Drop args which are not in the parser args'''
+	if args is None:
+		return args
+	
+	valid_args = {action.option_strings[0] for action in parser._actions if action.option_strings}
+	
+	filtered_args = []
+	skip_next = False  # Used to handle key-value pairs
+	
+	args = list(map(str, args))
+	
+	for i, arg in enumerate(args):
+		if skip_next:
+			skip_next = False
+			continue
+
+		if arg in valid_args:
+			filtered_args.append(arg)  # Add valid flag
+			if ((i + 1) < len(args)) and (not args[i + 1].startswith('-')):
+				filtered_args.append(args[i + 1])
+				skip_next = True  # Skip next iteration since we added value
+	return filtered_args
 
 if __name__ == "__main__":
 	init_logging()

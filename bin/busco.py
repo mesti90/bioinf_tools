@@ -11,6 +11,7 @@ def parse_args(args=None):
 	parser.add_argument("-db_name", help="Busco lineage name", required=True)
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/busco_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 def download_lineage(lineage, path, container):

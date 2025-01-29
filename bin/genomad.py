@@ -10,9 +10,10 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="Genomad database", default="/node8_R10/kintses_lab/databases/genomad/genomad_v1.7")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/genomad_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
-def run_analysis(sample, assembly, outdir, db, threads=1, container):
+def run_analysis(sample, assembly, outdir, db, threads, container):
 	run_command(f"genomad end-to-end --conservative --splits 8 --cleanup --quiet -t {threads} {assembly} {outdir} {db}", container=container)
 	
 
@@ -52,8 +53,10 @@ def main(args=None):
 		return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	
+	threads = 1
+	
 	# File paths
-	outfile = pargs.output if pargs.output else f"types/genomad/{genome}.genomad.tsv")
+	outfile = pargs.output if pargs.output else f"types/genomad/{genome}.genomad.tsv"
 	tempdir = pargs.tmp if pargs.tmp else f"temp/genomad/{genome}_genomad"
 	
 	# Skip processing if output already exists"""
@@ -67,7 +70,7 @@ def main(args=None):
 	virus_file = Path(tempdir/f"{sample}_summary/{sample}_virus_summary.tsv")
 	
 	if not all ([os.path.isfile(x) for x in [plasmid_file, virus_file]]):
-		run_analysis(genome, pargs.assembly, tempdir, pargs.db_path, threads=1, pargs.container)
+		run_analysis(genome, pargs.assembly, tempdir, pargs.db_path, threads, pargs.container)
 	
 	process_genomad_result(plasmid_file, virus_file, outfile)
 

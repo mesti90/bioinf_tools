@@ -6,6 +6,8 @@ def parse_args(args=None):
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
 	parser.add_argument("-assembly", help="Assembly file. Might be fasta or gzipped fasta",required=True)
 	parser.add_argument("-output", help="Output file, default: types/gc_content/<genome>.gc_content.tsv")
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/seqtk.1.4.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 def run_analysis(genome, assembly, gc_out_file, container):

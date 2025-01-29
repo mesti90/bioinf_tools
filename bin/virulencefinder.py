@@ -10,6 +10,7 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/serotypefinder")
 	parser.add_argument("-db_path", help="Serotypefinder download path",default = "databases")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 def install_database(path):

@@ -10,6 +10,7 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="Serotypefinder download path",default = "databases")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/serotypefinder_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 def install_database(path):
@@ -23,7 +24,7 @@ def install_database(path):
 			os.chdir(path)
 			run_command("git clone https://bitbucket.org/genomicepidemiology/serotypefinder_db.git")
 		os.chdir(Path(path/"serotypefinder_db"))
-		if not all(os.path.isfile(f) for f in [f"{pre}.{suf}" for pre in ["H_type", "O_type"] for suf in ["comp.b","length.b","name","seq.b"]]:
+		if not all(os.path.isfile(f) for f in [f"{pre}.{suf}" for pre in ["H_type", "O_type"] for suf in ["comp.b","length.b","name","seq.b"]]):
 			run_command(f"python3 ./INSTALL.py")
 	except:
 		pass
@@ -45,7 +46,7 @@ def parse_result(rawfile, outfile):
 	with open(outfile, "w") as g:
 		wtr = csv.writer(g, delimiter="\t")
 		wtr.writerow(["H-type", "O-type"])
-		wtr.writerow(["|".join(types["H"]), "|".join(types["O"])]
+		wtr.writerow(["|".join(types["H"]), "|".join(types["O"])])
 
 
 def read_output(outfile):
@@ -55,9 +56,10 @@ def check_install():
 	return check_install_general("serotypefinder", "-h", container=pargs.container)
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/serotypefinder/{genome}.serotypefinder.tsv"
 

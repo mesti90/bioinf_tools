@@ -11,11 +11,12 @@ def parse_args(args=None):
 	parser.add_argument("-db_name", help="CardRes database name",default = "")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/diamond_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 def install_database(path):
 	msg("Not implemented yet - run download_and_merge_cardres.py3 from cardres_download")
-	tools_path = str((script_path.parent / "cardres_download/bin")
+	tools_path = str(script_path.parent / "cardres_download/bin")
 	download_and_merge_cardres = importlib.import_module("download_and_merge_cardres")
 	download_and_merge_cardres.main() #TODO: Needs some further work, like adjusting database directories
 	

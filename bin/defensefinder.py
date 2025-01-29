@@ -9,6 +9,7 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/defensefinder/")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/defensefinder_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 
@@ -48,7 +49,7 @@ def main(args=None):
 		return
 	assembly_base = get_basename(pargs.assembly)
 	genome = pargs.genome if pargs.genome else assembly_base
-	outfile = pargs.output if pargs.output else f"results/defensefinder/{genome}.defensefinder.tsv")
+	outfile = pargs.output if pargs.output else f"results/defensefinder/{genome}.defensefinder.tsv"
 	df_raw = os.path.join(df_path,f"{genome}_defense_finder_systems.tsv")
 	
 	if os.path.isfile(outfile):

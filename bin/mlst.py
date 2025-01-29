@@ -10,6 +10,7 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="Database path",default = "/node8_R10/kintses_lab/databases/mlst/mlst_db/")
 	parser.add_argument("-db_name", help="Database (e.g. ecoli or ecoli_2)", required=True)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/mlst_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 
@@ -21,12 +22,12 @@ def mlst_prevalence(mlst_result_txt, output): #TODO
 		st = None
 		for line in f:
 			line = line.strip()
-				if line.startswith("Sequence Type"):
-					if st := line.split()[-1] != "Unknown":
-						break
-				elif line.startswith("Nearest"):
-					st = f"Near:{line.split()[-1]}"
+			if line.startswith("Sequence Type"):
+				if (st := line.split()[-1]) != "Unknown":
 					break
+			elif line.startswith("Nearest"):
+				st = f"Near:{line.split()[-1]}"
+				break
 	with open(output, "w") as g:
 		g.write(st)
 
@@ -55,7 +56,7 @@ def main(args=None):
 	
 	create_paths(tmpdir, Path(outfile).parent)
 	
-	if not all (os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]:
+	if not all ([os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]]):
 		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name, pargs.container)
 
 if __name__ == "__main__":

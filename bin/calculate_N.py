@@ -7,13 +7,14 @@ def parse_args(args=None):
 	parser.add_argument("-assembly", help="Assembly file.  Might be fasta or gzipped fasta",required=True)
 	parser.add_argument("-output", help="Output file, default: types/statN/<genome>.<Nval>.tsv")
 	parser.add_argument("-N", help="N value to count", required=True, type=int)
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 def run_analysis(fa, N, output):
 	'''Calculates the length of the shortest contig for which longer or equal-length contigs cover at least N% of the assembly.'''
 	
 	# Extract lengths of contigs and sort them in descending order
-	if open_file(fa) as fa_file:
+	with open_file(fa) as fa_file:
 		lengths = sorted([len(rcd.seq) for rcd in SeqIO.parse(fa_file, "fasta")], reverse=True)
 	total_length = sum(lengths)
 	sub_length = 0

@@ -9,6 +9,7 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir, default=temp/amrfinder")
 	parser.add_argument("-db_name", help="Amrfinder database (Escherichia etc.)", required=True)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/amr_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 
@@ -29,9 +30,10 @@ def check_install():
 
 
 def main(args=None):
+	global pargs
+	pargs = parse_args(args)
 	if not check_install():
 		return
-	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/amrfinder/{genome}.amrfinder.tsv"
 	tmpdir = pargs.tmp if pargs.tmp else f"temp/amrfinder"
@@ -46,7 +48,7 @@ def main(args=None):
 	
 	create_paths(tmpdir, Path(outfile).parent)
 	
-	if not all (os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]:
+	if not all (os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]):
 		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name, pargs.container)
 
 if __name__ == "__main__":

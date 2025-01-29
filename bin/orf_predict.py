@@ -1,14 +1,16 @@
 from basic_functions import *
 import importlib
 
+
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 	parser.add_argument("-assembly", help="Assembly file. Only fasta supported",required=True)
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
 	parser.add_argument("-output", help="Output file, default: proteins/<genome>.faa.gz")
-	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-threads", help="Number of threads", default=1, type=int)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/emboss_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 	

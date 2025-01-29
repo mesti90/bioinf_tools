@@ -10,6 +10,7 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="Kraken database", default="/node8_R10/kintses_lab/databases/kraken2/bacteria_v230502/")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/kraken_1.0.sif")
+	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 def run_analysis(assembly,raw,report,db,threads, container):
@@ -64,7 +65,7 @@ def main(args=None):
 	kraken_base = os.path.join(pargs.tmp, genome)
 	kraken_raw = f"{kraken_base}.kraken.raw.tsv"
 	kraken_report = f"{kraken_base}.kraken.report.tsv"
-	outfile = pargs.output if pargs.output else f"results/kraken/{genome}.kraken.tsv")
+	outfile = pargs.output if pargs.output else f"results/kraken/{genome}.kraken.tsv"
 		
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
