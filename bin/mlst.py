@@ -44,10 +44,10 @@ def main(args=None):
 		return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/mlst/{genome}.mlst.{pargs.db_name}.tsv"
-	tmpdir = pargs.tmp if pargs.tmp else f"temp/mlst.{pargs.db}"
+	tmpdir = pargs.tmp if pargs.tmp else f"temp/mlst.{pargs.db_name}"
 	
-	mlst_tmp_out_tab = str(Path(tmpdir/"results_tab.tsv"))
-	mlst_tmp_out_txt = str(Path(tmpdir/"results_txt.tsv"))
+	mlst_tmp_out_tab = os.path.join(tmpdir,"results_tab.tsv")
+	mlst_tmp_out_txt = os.path.join(tmpdir,"results_txt.tsv")
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):

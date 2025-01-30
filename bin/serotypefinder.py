@@ -13,9 +13,9 @@ def parse_args(args=None):
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
-def install_database(path):
+def install_database(db_path,db_name="",container=None):
 	wd = Path.cwd()
-	path = Path(path).absolute()
+	path = Path(db_path).absolute()
 	if path.endswith("serotypefinder_db"):
 		path = path.parent
 	try:
