@@ -7,16 +7,17 @@ def parse_args(args=None):
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
 	parser.add_argument("-output", help="Output file, default: types/busco/<genome>.tsv")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/busco")
-	parser.add_argument("-db_path", help="Busco download path",default = "busco_downloads")
+	parser.add_argument("-db_path", help="Busco download path",default = "busco")
 	parser.add_argument("-db_name", help="Busco lineage name", required=True)
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/busco_1.0.sif")
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
-def download_lineage(lineage, path, container):
-	if not os.path.isdir(f"{path}/lineages/{lineage}"):
-		run_command(f"busco --download {lineage} --download_path {path}", container=container)
+def install_database(db_path, db_name, container):
+	if not os.path.isdir(f"{db_path}/lineages/{db_name}"):
+		run_command(f"busco --download {db_name} --download_path {db_path}", container=container)
+	
 
 
 def run_analysis(genome, assembly, busco_final_out, container, db_path, db_name, tmpdir):
@@ -24,7 +25,7 @@ def run_analysis(genome, assembly, busco_final_out, container, db_path, db_name,
 	busco_resdir = os.path.join(pargs.tmp,busco_result)
 	busco_out_file = os.path.join(busco_resdir,f"short_summary.specific.{db_name}.{busco_result}.txt")
 	if not os.path.isfile(busco_out_file) and not os.path.isfile(busco_final_out):
-		run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline > /dev/null 2> /dev/null", container=container)
+		run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline", container=container)
 		if os.path.isfile(busco_out_file):
 			shutil.move(busco_out_file,busco_final_out)
 

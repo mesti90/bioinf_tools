@@ -21,108 +21,89 @@ def convert_cmd_to_runcmd(cmd, container=None, bind = ["/node10_R10","/node8_R10
 		cmd = ["singularity", "-s", "-q", "exec"] + bind_option + [container]  + cmd
 	return cmd
 
-def run_command(cmd, container=None, bind=None, capture_stdout=False, capture_stderr=False, outfile=None, errfile=None, check_install=False):
+
+class CommandResult:
+	"""Holds stdout and stderr from a command execution."""
+	def __init__(self, stdout, stderr):
+		self.stdout = stdout
+		self.stderr = stderr
+
+def run_command(cmd, container=None, bind=None, outfile=None, errfile=None):
 	"""
-	Prints and executes cmd. Supports capturing and saving stdout/stderr, and software existence checks.
+	Prints and executes cmd, always capturing stdout and stderr.
 
 	Parameters:
 	- cmd (list or str): Command to execute.
 	- container (str, optional): Singularity container file.
 	- bind (list, optional): Directories to bind in the container.
-	- capture_stdout (bool, optional): Capture only stdout.
-	- capture_stderr (bool, optional): Capture only stderr.
 	- outfile (str, optional): File to save stdout.
 	- errfile (str, optional): File to save stderr.
-	- check_install (bool, optional): If True, checks software installation instead of executing.
 
 	Returns:
-	- If `check_install=True`, returns `True` if the software is installed, else `False`.
-	- If capturing output (`capture_stdout`, `capture_stderr`), returns either:
-	  - `(stdout, stderr)` if both are captured.
-	  - `stdout` if only `capture_stdout=True`.
-	  - `stderr` if only `capture_stderr=True`.
+	- (stdout, stderr): Both standard output and standard error as strings.
 	"""
-	#Set default bind paths
+	# Set default bind paths if a container is used
 	if container is not None and bind is None:
 		bind = ["/node10_R10", "/node8_R10", "/home", "/scratch"]
-		
+	
 	# Convert command to Singularity-compatible format if container is used
 	runcmd = convert_cmd_to_runcmd(cmd, container, bind)
-	msg(f"Executing: {'\t'.join(runcmd)}")
-	
-	# If checking installation, verify the container exists
-	if check_install:
-		if container and not os.path.isfile(container):
-			print(f"{container} is not found, please double-check")
-			return False
-			
+	msg(f"Executing: {' '.join(runcmd)}")
+	stdout, stderr = "", ""
 	try:
 		# Open output/error files if provided
 		out_handle = open(outfile, "w") if outfile else None
 		err_handle = open(errfile, "w") if errfile else None
-	
-		# Ensure only requested outputs are captured
-		stdout_capture = subprocess.PIPE if capture_stdout else None
-		stderr_capture = subprocess.PIPE if capture_stderr else None
-		
+
+		# Always capture both stdout and stderr
 		result = subprocess.run(
 			runcmd,
 			check=True,
 			text=True,
-			stdout=out_handle if outfile else stdout_capture,
-			stderr=err_handle if errfile else stderr_capture
+			stdout=out_handle if outfile else subprocess.PIPE,
+			stderr=err_handle if errfile else subprocess.PIPE
 		)
-		
+
+		# Close file handles if opened
 		if out_handle:
 			out_handle.close()
 		if err_handle:
 			err_handle.close()
-		
-		# If checking installation, return success
-		if check_install:
-			return True
 
-		# Return captured output if requested
-		stdout_result = result.stdout.strip() if capture_stdout and result.stdout else None
-		stderr_result = result.stderr.strip() if capture_stderr and result.stderr else None
-		
-		
-		if capture_stdout and capture_stderr:
-			return stdout_result, stderr_result
-		elif capture_stdout:
-			return stdout_result
-		elif capture_stderr:
-			return stderr_result
-		
-	except FileNotFoundError:
-		message = f"{cmd[0]} is not installed"
-		if container:
-			message += " in container"
-		print(message)
-		return False if check_install else None
+		# Extract captured stdout and stderr
+		stdout_result = result.stdout.strip() if result.stdout else ""
+		stderr_result = result.stderr.strip() if result.stderr else ""
 
 	except subprocess.CalledProcessError as e:
 		msg(f"System command failed with error: {e}", log_level=logging.ERROR)
-		stderr_result = e.stderr.strip() if e.stderr else None
-		return False if check_install else stderr_result if capture_stderr else None
-		
-def check_install_general(software, args="", container = None):
-	runcmd = [software] + args.split()
-	return run_command(runcmd, container=container, check_install=True, capture_stdout=True, capture_stderr=True)
+		stdout_result = e.stdout.strip() if e.stdout else ""
+		stderr_result = e.stderr.strip() if e.stderr else ""
+	finally:
+		return CommandResult(stdout=stdout_result, stderr=stderr_result)
 
-def read_cmd(cmd, container=None):
+
+
+def check_install_general(software, args="", container=None):
 	"""
-	Executes cmd and returns its output.
+	Checks if the given software is installed, optionally inside a Singularity container.
 
 	Parameters:
-	- cmd (list or str): Command to execute.
+	- software (str): The software to check.
+	- args (str, optional): Additional arguments for the software command.
 	- container (str, optional): Singularity container file.
 
 	Returns:
-	- str: The command's stdout output.
+	- True if the software is installed, False otherwise.
 	"""
-	return run_command(cmd, container=container, capture_stdout=True)
-
+	runcmd = [software] + args.split()
+	
+	try:
+		# Run the command and capture both stdout & stderr
+		run_command(runcmd, container=container)
+		return True
+	
+	except subprocess.CalledProcessError:
+		return False
 
 
 

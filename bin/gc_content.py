@@ -12,7 +12,7 @@ def parse_args(args=None):
 
 def run_analysis(genome, assembly, gc_out_file, container):
 	'''Calculates GC content of a genome assembly and writes to output file.'''
-	comp = run_command(f"seqtk comp {assembly}", container=container, capture_output = True).split("\n")
+	comp = run_command(f"seqtk comp {assembly}", container=container).stdout.split("\n")
 	total_length, total_gc = 0, 0
 	for row in comp:
 		block = row.split()
@@ -28,13 +28,17 @@ def read_output(outfile):
 	return {"gc_content": get_file_content(outfile)}
 
 def check_install():
+	#TODO: This is temporarily omitted, as executing: singularity -s -q exec -B /node10_R10,/node8_R10,/home,/scratch /node10_R10/vasarhelyib/docker/seqtk_1.4.sif seqtk always return an error
+
+	return True
+	pdb.set_trace()
 	return check_install_general("seqtk", container=pargs.container)
 
 def main(args=None):
 	global pargs
 	pargs = parse_args(args)
-	if not check_install():
-		return
+	#if not check_install():
+	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/gc_content/{genome}.gc_content.tsv"
 	

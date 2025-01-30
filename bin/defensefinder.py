@@ -15,7 +15,7 @@ def parse_args(args=None):
 
 
 def run_analysis(assembly, outfolder, threads, container):
-	run_command(f"defense-finder run -o {outfolder} -w {threads} {assembly} > /dev/null 2> /dev/null", container=container)
+	silent = run_command(f"defense-finder run -o {outfolder} -w {threads} {assembly}", container=container)
 
 
 def process_defensefinder_raw(raw, outfile):

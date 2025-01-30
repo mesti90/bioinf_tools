@@ -32,9 +32,9 @@ def install_database(path):
 		os.chdir(wd)
 
 
-def run_analysis(genome, assembly, db_path, res_path, tmp_path):
+def run_analysis(genome, assembly, db_path, res_path, tmp_path,container):
 	if not os.path.isfile(Path(res_path/"results_tab.tsv")):
-		run_command(f"serotypefinder -i {assembly} -p {db_path} -x -o {res_path} -tmp {tmp_path} -q", container=pargs.container)
+		run_command(f"serotypefinder -i {assembly} -p {db_path} -x -o {res_path} -tmp {tmp_path} -q", container=container)
 
 def parse_result(rawfile, outfile):
 	df = pd.read_csv(rawfile,sep="\t")
@@ -70,7 +70,7 @@ def main(args=None):
 	
 	create_paths(pargs.tmp, Path(outfile).parent, pargs.db_path)
 	
-	run_analysis(genome, pargs.assembly, outfile)
+	run_analysis(genome, pargs.assembly, outfile, pargs.container)
 
 if __name__ == "__main__":
 	main()

@@ -15,7 +15,7 @@ def parse_args(args=None):
 
 def run_analysis(assembly,raw,report,db,threads, container):
 	"""Run kraken2 classification"""
-	run_command(f"kraken2 --db {db} --threads {threads} --output {raw} --report {report} {assembly} > /dev/null 2> /dev/null", container=container)
+	run_command(f"kraken2 --db {db} --threads {threads} --output {raw} --report {report} {assembly}", container=container)
 
 def process_kraken_report(genome, kraken_report, kraken_out):
 	"""Process Kraken2 report extracting the most frequent taxon."""

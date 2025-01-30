@@ -14,7 +14,7 @@ def parse_args(args=None):
 
 
 def run_analysis(assembly, tmpdir, db_name, threads, amr_raw, container):
-	run_command(f"amrfinder -n {assembly} -O {db_name} --threads {threads} -q -o {amr_raw}", pargs.container)
+	run_command(f"amrfinder -n {assembly} -O {db_name} --threads {threads} -q -o {amr_raw}", container)
 
 def parse_result(amr_raw, outfile): #TODO
 	df = pd.read_csv(amr_raw, sep="\t")

@@ -33,7 +33,6 @@ def process_genomad_result(plasmid_file, virus_file, outfile):
 		next(rdr)
 		for row in rdr:
 			vir_length += int(row[1])
-	msg(f"{sample}: printing to {outfile}")
 	with open(outfile,"w") as g:
 		wtr = csv.writer(g,delimiter="\t")
 		wtr.writerow([f"Genomad|{item}" for item in ["Plasmid_length","AMR_gene_number","AMR_gene_list","Viral_length"]])
@@ -66,8 +65,8 @@ def main(args=None):
 	
 	create_paths(tempdir, Path(outfile).parent)
 	
-	plasmid_file = Path(tempdir/f"{sample}_summary/{sample}_plasmid_summary.tsv")
-	virus_file = Path(tempdir/f"{sample}_summary/{sample}_virus_summary.tsv")
+	plasmid_file = f"{tempdir}/{genome}_summary/{genome}_plasmid_summary.tsv"
+	virus_file = f"{tempdir}/{genome}_summary/{genome}_virus_summary.tsv"
 	
 	if not all ([os.path.isfile(x) for x in [plasmid_file, virus_file]]):
 		run_analysis(genome, pargs.assembly, tempdir, pargs.db_path, threads, pargs.container)
