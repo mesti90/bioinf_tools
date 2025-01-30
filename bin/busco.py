@@ -22,12 +22,11 @@ def download_lineage(lineage, path, container):
 def run_analysis(genome, assembly, busco_final_out, container, db_path, db_name, tmpdir):
 	busco_result = f"busco_{genome}"
 	busco_resdir = os.path.join(pargs.tmp,busco_result)
-	busco_out_file = os.path.join(busco_resdir,f"short_summary.specific.{pargs.l}.{busco_result}.txt")
+	busco_out_file = os.path.join(busco_resdir,f"short_summary.specific.{db_name}.{busco_result}.txt")
 	if not os.path.isfile(busco_out_file) and not os.path.isfile(busco_final_out):
 		run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline > /dev/null 2> /dev/null", container=container)
 		if os.path.isfile(busco_out_file):
 			shutil.move(busco_out_file,busco_final_out)
-	safe_remove(busco_resdir)
 
 def parse_busco(busco_raw, outfile): #TODO
 	res = None

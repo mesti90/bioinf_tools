@@ -50,7 +50,7 @@ def main(args=None):
 	assembly_base = get_basename(pargs.assembly)
 	genome = pargs.genome if pargs.genome else assembly_base
 	outfile = pargs.output if pargs.output else f"results/defensefinder/{genome}.defensefinder.tsv"
-	df_raw = os.path.join(df_path,f"{genome}_defense_finder_systems.tsv")
+	df_raw = os.path.join(pargs.tmp,f"{genome}_defense_finder_systems.tsv")
 	
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping defensefinder")

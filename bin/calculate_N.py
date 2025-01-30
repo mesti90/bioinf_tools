@@ -25,7 +25,7 @@ def run_analysis(fa, N, output):
 			res = item
 			break
 	with open(output, "w") as g:
-		g.write(f"N{N}\n{res}\n")
+		g.write(f"{res}\n")
 	msg(f"Ready with {output}")
 
 def read_output(output):

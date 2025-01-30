@@ -18,10 +18,6 @@ def run_analysis(assembly, outfile, container):
 	if not os.path.isfile(outfile):
 		run_command(f"getorf {assembly} {outfile}", container = container)
 
-
-def gzip(f):
-	run_command(f"gzip -f {f}")
-
 def check_install():
 	return check_install_general("getorf", "-h", container=pargs.container) and check_install_general("gzip", "-h")
 
@@ -44,7 +40,7 @@ def main(args=None):
 	if not os.path.isfile(outfile_unzipped):
 		run_analysis(pargs.assembly, outfile, pargs.container)
 	
-	gzip(outfile_unzipped)
+	##gzip(outfile_unzipped)
 
 if __name__ == "__main__":
 	main()
