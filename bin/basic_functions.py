@@ -11,7 +11,7 @@ import pandas as pd
 import gzip
 from Bio import SeqIO
 import pdb
-
+import ast
 
 
 def convert_cmd_to_runcmd(cmd, container=None, bind = None, singularity_cmd = "exec"):
