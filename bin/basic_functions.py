@@ -110,7 +110,7 @@ def mkdir_force(path):
 	Path(path).mkdir(parents=True, exist_ok=True)
 
 
-def msg(txt, onscreen=True, log_level=logging.INFO):
+def msg(txt, onscreen=False, log_level=logging.INFO):
 	"""Logs and prints txt. onscreen: whether to print the message to the console. log_level: logging.INFO or logging.ERROR"""
 	logging.log(log_level, txt)
 	if onscreen:
