@@ -6,6 +6,7 @@ import argparse, csv, subprocess, multiprocessing as mp, os, shutil, glob, time,
 from pathlib import Path
 from itertools import *
 from collections import *
+import importlib
 import pandas as pd
 import gzip
 from Bio import SeqIO
@@ -13,12 +14,15 @@ import pdb
 
 
 
-def convert_cmd_to_runcmd(cmd, container=None, bind = ["/node10_R10","/node8_R10", "/home", "/scratch"]):
+def convert_cmd_to_runcmd(cmd, container=None, bind = None, singularity_cmd = "exec"):
+	"""Converts a command into a Singularity-compatible format if a container is used."""
+	if bind is None:
+		bind = ["/node10_R10","/node8_R10",  "/scratch"]
 	if isinstance(cmd, str):
 		cmd = cmd.split()
 	if container is not None:
 		bind_option = ["-B", ",".join(bind)] if bind else []
-		cmd = ["singularity", "-s", "-q", "exec"] + bind_option + [container]  + cmd
+		cmd = ["singularity", "-s", "-q", singularity_cmd] + bind_option + [container]  + cmd
 	return cmd
 
 
@@ -28,7 +32,7 @@ class CommandResult:
 		self.stdout = stdout
 		self.stderr = stderr
 
-def run_command(cmd, container=None, bind=None, outfile=None, errfile=None):
+def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, singularity_cmd="exec"):
 	"""
 	Prints and executes cmd, always capturing stdout and stderr.
 
@@ -44,10 +48,10 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None):
 	"""
 	# Set default bind paths if a container is used
 	if container is not None and bind is None:
-		bind = ["/node10_R10", "/node8_R10", "/home", "/scratch"]
+		bind = ["/node10_R10", "/node8_R10", "/scratch"]
 	
 	# Convert command to Singularity-compatible format if container is used
-	runcmd = convert_cmd_to_runcmd(cmd, container, bind)
+	runcmd = convert_cmd_to_runcmd(cmd, container, bind, singularity_cmd)
 	msg(f"Executing: {' '.join(runcmd)}")
 	stdout, stderr = "", ""
 	try:
@@ -56,13 +60,7 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None):
 		err_handle = open(errfile, "w") if errfile else None
 
 		# Always capture both stdout and stderr
-		result = subprocess.run(
-			runcmd,
-			check=True,
-			text=True,
-			stdout=out_handle if outfile else subprocess.PIPE,
-			stderr=err_handle if errfile else subprocess.PIPE
-		)
+		result = subprocess.run(runcmd, check=True, text=True, stdout=out_handle if outfile else subprocess.PIPE, stderr=err_handle if errfile else subprocess.PIPE)
 
 		# Close file handles if opened
 		if out_handle:
@@ -83,7 +81,7 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None):
 
 
 
-def check_install_general(software, args="", container=None):
+def check_install_general(software, args="", container=None, singularity_cmd="exec"):
 	"""
 	Checks if the given software is installed, optionally inside a Singularity container.
 
@@ -99,7 +97,7 @@ def check_install_general(software, args="", container=None):
 	
 	try:
 		# Run the command and capture both stdout & stderr
-		run_command(runcmd, container=container)
+		run_command(runcmd, container=container, singularity_cmd=singularity_cmd)
 		return True
 	
 	except subprocess.CalledProcessError:
@@ -124,37 +122,22 @@ def init_logging(log_dir="Logging", log_level=logging.INFO):
 	"""
 	mkdir_force(log_dir, exist_ok=True)
 	log_filename = os.path.join(log_dir, f"{Path(sys.argv[0]).stem}_{time.strftime('%Y%m%d%H%M%S')}.log")
-	logging.basicConfig(
-		format='%(asctime)s. %(levelname)s: %(message)s',
-		filename=log_filename,
-		level=logging.INFO,
-		datefmt='%Y-%m-%d %H:%M:%S'
-	)
-	print(f"Run started, logging to {log_filename}")
+	logging.basicConfig(format='%(asctime)s. %(levelname)s: %(message)s', filename=log_filename, level=logging.INFO, datefmt='%Y-%m-%d %H:%M:%S')
+	msg(f"Run started, logging to {log_filename}")
 
 def get_basename(f):
 	"""Removes ".gz" and the last extension from the file name"""
-	fname = f[:-3] if f.endswith(".gz") else f
-	return Path(fname).stem
+	return Path(f[:-3] if f.endswith(".gz") else f).stem
 
 def smartfloat(x, default=0.0):
 	'''Converts input to float; returns the default value on failure.'''
 	try:
 		return float(x)
 	except (ValueError, TypeError):
-		return 0.0
+		return default
 
 def open_file(filename, mode="rt"):
-	"""
-	Opens a file normally or as a gzip file based on its extension.
-	
-	Args:
-		filename (str): The path to the file.
-		mode (str): The mode in which to open the file. Defaults to 'rt'.
-		
-	Returns:
-		file object: A file handle for reading or writing.
-	"""
+	"""Opens a file normally or as a gzip file based on its extension."""
 	if filename.endswith(".gz"):
 		return gzip.open(filename, mode)
 	return open(filename, mode)
@@ -164,31 +147,36 @@ def remove_gz(filename):
 	return filename[:-3] if filename.endswith(".gz") else filename
 
 def gunzip(fname, target):
+	"""Decompresses a .gz file into a target file."""
 	mkdir_force(Path(target).parent)
 	if not os.path.isfile(target):
 		run_command(f"gunzip -c  {fname}", outfile=target)
 
-def gzip(fname):
+def compress_gzip(fname):
+	"""Compresses a file using gzip."""
 	f_gz = f"{fname}.gz"
 	if not os.path.isfile(f_gz):
 		run_command(f"gzip {f_gz}")
 
 
 def create_paths(*args):
+	"""Creates multiple directories."""
 	for item in args:
 		mkdir_force(item)
 
 
 def get_file_content(filename):
+	"""Reads and returns the content of a file."""
 	with open_file(filename) as f:
 		return f.read().strip()
 
 def read_oneliner_table(fname, sep="\t"):
+	"""Reads a one-liner table into a dictionary."""
 	df = pd.read_csv(fname, sep=sep)
 	return dict(zip(df.iloc[0], df.iloc[1]))
 
 def filter_args(parser, args):
-	'''Drop args which are not in the parser args'''
+	"""Filters out command-line arguments not recognized by the parser."""
 	if args is None:
 		return args
 	

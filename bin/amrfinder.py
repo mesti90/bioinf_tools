@@ -1,4 +1,10 @@
 from basic_functions import *
+import os
+import shutil
+import argparse
+from pathlib import Path
+
+module_name = "amrfinder"
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
@@ -26,15 +32,14 @@ def read_output(outfile):
 	#TODO
 	return {f"amrfinder": None}
 
-def check_install():
-	return check_install_general("amrfinder", "-h", container=pargs.container)
+def check_install(container):
+	return check_install_general("amrfinder", "-h", container=container)
 
 
 def main(args=None):
-	global pargs
 	pargs = parse_args(args)
-	if not check_install():
-		return
+	#if not check_install(container):
+	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/amrfinder/{genome}.amrfinder.tsv"
 	tmpdir = pargs.tmp if pargs.tmp else f"temp/amrfinder"

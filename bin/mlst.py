@@ -1,5 +1,12 @@
 from basic_functions import *
 
+import os
+import shutil
+import argparse
+from pathlib import Path
+
+module_name = "mlst"
+
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -17,7 +24,7 @@ def parse_args(args=None):
 def run_analysis(assembly, tmpdir, db_path, db_name, container):
 	run_command(f"mlst -i {assembly} -x -p {db_path} -o {tmpdir} -t {tmpdir} -s {db_name} -q", container = container)
 
-def mlst_prevalence(mlst_result_txt, output): #TODO
+def parse_raw_mlst(mlst_result_txt, output): #TODO
 	with open(mlst_result_txt) as f:
 		st = None
 		for line in f:
@@ -34,30 +41,32 @@ def mlst_prevalence(mlst_result_txt, output): #TODO
 def read_output(outfile):
 	return {f"mlst.{pargs.db_name}": get_file_content(outfile)}
 
-def check_install():
-	return check_install_general("mlst", "-h", container=pargs.container)
+def check_install(container):
+	return check_install_general("mlst", "-h", container=container)
 
 def main(args=None):
 	global pargs
 	pargs = parse_args(args)
-	if not check_install():
-		return
+	##if not check_install(pargs.container):
+	##	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/mlst/{genome}.mlst.{pargs.db_name}.tsv"
 	tmpdir = pargs.tmp if pargs.tmp else f"temp/mlst.{pargs.db_name}"
 	
 	mlst_tmp_out_tab = os.path.join(tmpdir,"results_tab.tsv")
-	mlst_tmp_out_txt = os.path.join(tmpdir,"results_txt.tsv")
+	mlst_tmp_out_txt = os.path.join(tmpdir,"results.txt")
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping mlst")
+		msg(f"{outfile} exists, skipping {module_name}")
 		return
 	
 	create_paths(tmpdir, Path(outfile).parent)
 	
 	if not all ([os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]]):
 		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name, pargs.container)
+	
+	parse_raw_mlst(mlst_tmp_out_txt, outfile)
 
 if __name__ == "__main__":
 	main()

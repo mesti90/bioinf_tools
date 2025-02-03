@@ -1,4 +1,10 @@
 from basic_functions import *
+import os
+import shutil
+import argparse
+from pathlib import Path
+
+module_name = "defensefinder"
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
@@ -15,38 +21,59 @@ def parse_args(args=None):
 
 
 def run_analysis(assembly, outfolder, threads, container):
-	silent = run_command(f"defense-finder run -o {outfolder} -w {threads} {assembly}", container=container)
+	"""Runs DefenseFinder on the given assembly file."""
+	result = run_command(f"defense-finder run -o {outfolder} -w {threads} {assembly}", container=container)
+	
+	#if result.stderr or "Error" in result.stdout:
+	#	msg(f"DefenseFinder failed: {result.stderr or result.stdout}", log_level=logging.ERROR)
+	#	raise RuntimeError("DefenseFinder execution failed.")
+	
 
 
 def process_defensefinder_raw(raw, outfile):
+	if not os.path.isfile(raw):
+		msg(f"Error: DefenseFinder result file {raw} not found.", log_level=logging.ERROR)
+		return
+	
 	types, subtypes = set(), set()
 	#Read defense finder result to extract types and subtypes
-	with open(raw) as f:
-		rdr = csv.reader(f,delimiter="\t")
-		next(rdr) #Skip the header
-		for row in rdr:
-			types.add(row[1])
-			subtypes.add(f"{row[1]}__{row[2]}")
+	try:
+		with open(raw) as f:
+			rdr = csv.reader(f,delimiter="\t")
+			next(rdr, None) #Skip the header
+			for row in rdr:
+				types.add(row[1])
+				subtypes.add(f"{row[1]}__{row[2]}")
+		
+		with open(outfile,"w", newline="") as g:
+			wtr = csv.writer(g,delimiter="\t")
+			wtr.writerow([f"Defensefinder|{x}" for x in ["Number_of_types","Types","Number_of_subtypes","Subtypes"]])
+			all_types = "|".join(sorted(types)) if types else "-"
+			all_subtypes = "|".join(sorted(subtypes))  if subtypes else "-"
+			wtr.writerow([len(types), all_types, len(subtypes), all_subtypes])
+		
+		msg(f"DefenseFinder processing complete: {outfile}", log_level=logging.INFO)
 	
-	with open(outfile,"w", newline="") as g:
-		wtr = csv.writer(g,delimiter="\t")
-		wtr.writerow([f"Defensefinder|{x}" for x in ["Number_of_types","Types","Number_of_subtypes","Subtypes"]])
-		all_types = "|".join(sorted(types)) if len(types) else "-"
-		all_subtypes = "|".join(sorted(subtypes))  if len(subtypes) else "-"
-		wtr.writerow([len(types), all_types, len(subtypes), all_subtypes])
-	msg(f"Ready with {outfile}")
+	except Exception as e:
+		msg(f"Error processing DefenseFinder file {raw_file}: {e}", log_level=logging.ERROR)
 
 def read_output(outfile):
+	"""Reads DefenseFinder output and returns the extracted data."""
+	if not os.path.isfile(outfile):
+		msg(f"Warning: Output file {outfile} not found.", log_level=logging.WARNING)
+		return {"defensefinder": "NA"}
 	return read_oneliner_table(outfile)
 
-def check_install():
-	return check_install_general("defense-finder", "version", pargs.container)
+def check_install(container):
+	"""Checks if DefenseFinder is installed inside the container."""
+	return check_install_general("defense-finder", "version", container=container)
 
 def main(args=None):
-	global pargs
+	"""Main function to execute DefenseFinder analysis."""
 	pargs = parse_args(args)
-	if not check_install():
-		return
+	#if not check_install():
+	#	msg("Error: DefenseFinder is not installed or not working.", log_level=logging.ERROR)
+	#	return
 	assembly_base = get_basename(pargs.assembly)
 	assembly_without_gz = remove_gz(os.path.basename(pargs.assembly))
 	genome = pargs.genome if pargs.genome else assembly_base
@@ -54,7 +81,7 @@ def main(args=None):
 	df_raw = os.path.join(pargs.tmp,f"{assembly_without_gz}_defense_finder_systems.tsv")
 	
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping defensefinder")
+		msg(f"{outfile} exists, skipping {module_name}")
 		return
 	
 	# Ensure required directories exist

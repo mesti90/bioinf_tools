@@ -1,6 +1,8 @@
 #TODO: it's only a stub - if you ever want to run it, please edit
 from basic_functions import *
 
+module_name = "virulencefinder"
+
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)

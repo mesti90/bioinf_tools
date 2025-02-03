@@ -1,4 +1,10 @@
 from basic_functions import *
+import os
+import shutil
+import argparse
+from pathlib import Path
+
+module_name = "busco"
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
@@ -15,50 +21,90 @@ def parse_args(args=None):
 	return parser.parse_args(args)
 
 def install_database(db_path, db_name, container):
-	if not os.path.isdir(f"{db_path}/lineages/{db_name}"):
-		run_command(f"busco --download {db_name} --download_path {db_path}", container=container)
+	"""Installs database if not already present"""
+	db_dir = os.path.join(db_path, "lineages", db_name)
+	if os.path.isdir(db_dir):
+		msg(f"Database {db_name} already exists. Skipping installation.", log_level=logging.INFO)
+		return
+	
+	msg(f"Installing BUSCO database: {db_name} at {db_path}", log_level=logging.INFO)
+	run_command(f"busco --download {db_name} --download_path {db_path}", container=container)
+	
+	if not os.path.isdir(db_dir):
+		msg(f"BUSCO Error: Database {db_name} installation failed!", log_level=logging.ERROR)
+		raise RuntimeError(f"Failed to install BUSCO database {db_name}.")
 	
 
 
 def run_analysis(genome, assembly, busco_final_out, container, db_path, db_name, tmpdir):
+	"""Runs BUSCO analysis on the given assembly file."""
 	busco_result = f"busco_{genome}"
-	busco_resdir = os.path.join(pargs.tmp,busco_result)
+	busco_resdir = os.path.join(tmpdir,busco_result)
 	busco_out_file = os.path.join(busco_resdir,f"short_summary.specific.{db_name}.{busco_result}.txt")
-	if not os.path.isfile(busco_out_file) and not os.path.isfile(busco_final_out):
-		run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline", container=container)
-		if os.path.isfile(busco_out_file):
-			shutil.move(busco_out_file,busco_final_out)
+	if os.path.isfile(busco_out_file) or os.path.isfile(busco_final_out):
+		msg(f"BUSCO output for {genome} already exists. Skipping.", log_level=logging.INFO)
+		return
+	
+	msg(f"Running BUSCO for {genome}", log_level=logging.INFO)
+	run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline", container=container)
+
+	# Move output file if it exists
+	if os.path.isfile(busco_out_file):
+		shutil.move(busco_out_file, busco_final_out)
+		msg(f"BUSCO analysis completed: {busco_final_out}", log_level=logging.INFO)
+	else:
+		msg(f"Error: BUSCO analysis for {genome} failed. No output found.", log_level=logging.ERROR)
 
 def parse_busco(busco_raw, outfile): #TODO
-	res = None
-	with open(busco_raw) as f:
-		for line in f:
-			line = line.strip()
-			if not len(line) or line[0] == "#":
-				continue
-			if line[0] == "C":
-				res = line.split("[")[0].split(":")[1].strip("%")
-				break
-	with open(outfile, "w") as g:
-		g.write(res)
+	"""Parses the BUSCO summary file and extracts the completeness score."""
+	if not os.path.isfile(busco_raw):
+		msg(f"Error: BUSCO raw file {busco_raw} not found.", log_level=logging.ERROR)
+		return
+	
+	try:
+		completeness = None
+		with open(busco_raw) as f:
+			for line in f:
+				line = line.strip()
+				if line.startswith("C:"):
+					completeness = line.split("[")[0].split(":")[1].strip("%")
+					break
+
+		if completeness is None:
+			msg(f"Warning: No completeness score found in {busco_raw}.", log_level=logging.WARNING)
+			completeness = "NA"
+
+		with open(outfile, "w") as g:
+			g.write(completeness)
+	
+	except Exception as e:
+		msg(f"Error parsing BUSCO file {busco_raw}: {e}", log_level=logging.ERROR)
+
 
 def read_output(outfile):
+	"""Reads BUSCO output file and returns the completeness score as a dictionary."""
+	if not os.path.isfile(outfile):
+		msg(f"Warning: BUSCO output file {outfile} not found.", log_level=logging.WARNING)
+		return {"busco": "NA"}
+		
 	return {"busco": get_file_content(outfile)}
 
-def check_install():
-	return check_install_general("busco", "-v", container=pargs.container)
+def check_install(container):
+	"""Checks if BUSCO is installed inside the container."""
+	return check_install_general("busco", "-v", container=container)
 
 def main(args=None):
-	global pargs
+	"""Main function to run BUSCO analysis."""
 	pargs = parse_args(args)
-	if not check_install():
-		return
+	#if not check_install(pargs.container):
+	#	return
+	
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/busco/{genome}.busco.tsv"
 
-	# Skip processing if output already exists"""
+	# Skip processing if output already exists
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping busco")
+		msg(f"{outfile} exists, skipping {module_name}")
 		return
 	
 	create_paths(pargs.tmp, Path(outfile).parent, pargs.db_path)

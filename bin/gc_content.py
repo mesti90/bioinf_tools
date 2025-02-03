@@ -1,4 +1,11 @@
 from basic_functions import *
+import os
+import shutil
+import argparse
+from pathlib import Path
+
+
+module_name = "gc_content"
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
@@ -27,17 +34,16 @@ def run_analysis(genome, assembly, gc_out_file, container):
 def read_output(outfile):
 	return {"gc_content": get_file_content(outfile)}
 
-def check_install():
+def check_install(container):
 	#TODO: This is temporarily omitted, as executing: singularity -s -q exec -B /node10_R10,/node8_R10,/home,/scratch /node10_R10/vasarhelyib/docker/seqtk_1.4.sif seqtk always return an error
 
 	return True
 	pdb.set_trace()
-	return check_install_general("seqtk", container=pargs.container)
+	return check_install_general("seqtk", container=container)
 
 def main(args=None):
-	global pargs
 	pargs = parse_args(args)
-	#if not check_install():
+	#if not check_install(container):
 	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/gc_content/{genome}.gc_content.tsv"

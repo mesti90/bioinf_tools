@@ -1,6 +1,9 @@
 from basic_functions import *
 import importlib
-
+import os
+import shutil
+import argparse
+from pathlib import Path
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
@@ -18,21 +21,20 @@ def run_analysis(assembly, outfile, container):
 	if not os.path.isfile(outfile):
 		run_command(f"getorf {assembly} {outfile}", container = container)
 
-def check_install():
-	return check_install_general("getorf", "-h", container=pargs.container) and check_install_general("gzip", "-h")
+def check_install(container):
+	return check_install_general("getorf", "-h", container=container)
 
 def main(args=None):
-	global pargs
 	pargs = parse_args(args)
-	if not check_install():
-		return
+	#if not check_install(pargs.container):
+	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"proteins/{genome}.faa.gz"
 	outfile_unzipped = outfile.rsplit(".", 1)[0] if outfile.endswith(".gz") else outfile
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping cardres")
+		msg(f"{outfile} exists, skipping ORF prediction")
 		return
 		
 	create_paths(Path(outfile).parent)
@@ -40,7 +42,7 @@ def main(args=None):
 	if not os.path.isfile(outfile_unzipped):
 		run_analysis(pargs.assembly, outfile, pargs.container)
 	
-	##gzip(outfile_unzipped)
+	##compress_gzip(outfile_unzipped)
 
 if __name__ == "__main__":
 	main()
