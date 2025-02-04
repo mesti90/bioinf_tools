@@ -17,12 +17,12 @@ import ast
 def convert_cmd_to_runcmd(cmd, container=None, bind = None, singularity_cmd = "exec"):
 	"""Converts a command into a Singularity-compatible format if a container is used."""
 	if bind is None:
-		bind = ["/node10_R10","/node8_R10",  "/scratch"]
+		bind = ["/node10_R10","/node8_R10",  "/scratch", "/node10_R10/tmp:/tmp"]
 	if isinstance(cmd, str):
 		cmd = cmd.split()
 	if container is not None:
 		bind_option = ["-B", ",".join(bind)] if bind else []
-		cmd = ["singularity", "-s", "-q", singularity_cmd] + bind_option + [container]  + cmd
+		cmd = ["singularity", "--no-home", "--cleanenv", "-s", "-q", singularity_cmd] + bind_option + [container]  + cmd
 	return cmd
 
 
@@ -47,9 +47,6 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, sing
 	- (stdout, stderr): Both standard output and standard error as strings.
 	"""
 	# Set default bind paths if a container is used
-	if container is not None and bind is None:
-		bind = ["/node10_R10", "/node8_R10", "/scratch"]
-	
 	# Convert command to Singularity-compatible format if container is used
 	runcmd = convert_cmd_to_runcmd(cmd, container, bind, singularity_cmd)
 	msg(f"Executing: {' '.join(runcmd)}")
@@ -120,7 +117,7 @@ def init_logging(log_dir="Logging", log_level=logging.INFO):
 	"""
 	Initialize logging for the application.
 	"""
-	mkdir_force(log_dir, exist_ok=True)
+	mkdir_force(log_dir)
 	log_filename = os.path.join(log_dir, f"{Path(sys.argv[0]).stem}_{time.strftime('%Y%m%d%H%M%S')}.log")
 	logging.basicConfig(format='%(asctime)s. %(levelname)s: %(message)s', filename=log_filename, level=logging.INFO, datefmt='%Y-%m-%d %H:%M:%S')
 	msg(f"Run started, logging to {log_filename}")
