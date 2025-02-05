@@ -25,12 +25,17 @@ def run_analysis(assembly, tmpdir, db_name, threads, amr_raw, container):
 
 def parse_result(amr_raw, outfile): #TODO
 	df = pd.read_csv(amr_raw, sep="\t")
-	df["Element_symbol"] = None
+	grouped = df.groupby("Class")["Element symbol"].apply(lambda x: "|".join(x.unique())).reset_index().T
+	grouped.to_csv(outfile, sep="\t", index=False, header=None)
+	msg(f"Ready with {outfile}")
+	
 	
 
 def read_output(outfile):
-	#TODO
-	return {f"amrfinder": None}
+	if not os.path.isfile(outfile):
+		return None
+	else:
+		return read_oneliner_table(outfile)
 
 def check_install(container):
 	return check_install_general("amrfinder", "-h", container=container)
@@ -41,6 +46,7 @@ def main(args=None):
 	#if not check_install(container):
 	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
+	amr_raw = f"types/amrfinder/{genome}.amrfinder.raw.tsv"
 	outfile = pargs.output if pargs.output else f"types/amrfinder/{genome}.amrfinder.tsv"
 	tmpdir = pargs.tmp if pargs.tmp else f"temp/amrfinder"
 
@@ -49,9 +55,12 @@ def main(args=None):
 		msg(f"{outfile} exists, skipping mlst")
 		return
 	
-	create_paths(tmpdir, Path(outfile).parent)
+	create_paths(tmpdir, Path(outfile).parent, Path(amr_raw).parent)
 	
-	run_analysis(pargs.assembly, tmpdir, pargs.db_name, pargs.threads, outfile, pargs.container)
+	if not os.path.isfile(amr_raw):
+		run_analysis(pargs.assembly, tmpdir, pargs.db_name, pargs.threads, amr_raw, pargs.container)
+	
+	parse_result(amr_raw, outfile)
 
 
 if __name__ == "__main__":

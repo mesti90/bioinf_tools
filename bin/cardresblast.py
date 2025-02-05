@@ -23,7 +23,7 @@ def parse_args(args=None):
 def install_database(db_path=None,db_name=None,container=None,**kwargs):
 	"""Installs the CardRes database (Not fully implemented)."""
 	if os.path.isdir(db_path) and os.listdir(db_path):
-		msg(f"CardRes: {db_path} exists, using this database")
+		msg(f"CardRes database already installed here: {db_path}")
 		return
 	try:
 		diamond_container = container.get("diamond", None) if isinstance(container, dict) else None
@@ -40,21 +40,45 @@ def run_analysis(genome, assembly, db_path, db_name, outfile, threads, container
 		return
 		
 	db = os.path.join(db_path, db_name)
-	result = run_command(f"diamond blastp -c1 --query {assembly} --db {db} --out {outfile} --sensitive --header --outfmt 6 qseqid sseqid length qlen slen qstart qend sstart send pident evalue bitscore qcovhsp scovhsp --query-cover 80 --query-gencode 11 --min-orf 1 --id 80 --threads 1 --quiet --max-target-seqs 1", container)
+	result = run_command(f"diamond blastp -c1 --query {assembly} --db {db} --out {outfile} --sensitive --header --outfmt 6 qseqid sseqid length qlen slen qstart qend sstart send pident evalue bitscore qcovhsp scovhsp --query-cover 80 --query-gencode 11 --min-orf 1 --id 80 --threads {threads} --quiet --max-target-seqs 1", container)
 	
 	#if result.stderr or "Error" in result.stdout:
 	#	msg(f"DIAMOND blastp execution failed: {result.stderr or result.stdout}", log_level=logging.ERROR)
 	#	raise RuntimeError("DIAMOND blastp execution failed.")
 
+def parse_raw(raw_out, outfile):
+	with open(raw_out, "r") as f:
+		lines = f.readlines()
+	
+	# Find the line that starts with "# Fields"
+	for line in lines:
+		if line.startswith("# Fields"):
+			# Extract column names dynamically
+			column_names = line.strip().split(":")[1].strip().split(", ")
+			break
+	else:
+		raise ValueError("No '# Fields' line found in the file.")
 
-#TODO: Parse output: collect genes which are seen
+	# Read the tab-separated data, skipping all comment lines
+	df = pd.read_csv(raw_out, comment="#", sep="\t", header=None, names=column_names)
+
+	# Extract the "Subject ID" column (assumes it exists)
+	if "Subject ID" not in df.columns:
+		raise ValueError("Column 'Subject ID' not found in the file.")
+
+	# Write the Subject IDs to the output file, joined by "|"
+	with open(outfile, "w") as g:
+		g.write("|".join(df["Subject ID"].astype(str)))
+	
+	msg(f"Ready with {outfile}")
+
 
 def read_output(outfile):
 	"""Reads the DIAMOND blastp output."""
 	if not os.path.isfile(outfile):
 		msg(f"Warning: Output file {outfile} not found.", log_level=logging.WARNING)
 		return {}
-	return read_oneliner_table(outfile)
+	return {"cardres":get_file_content(outfile)}
 
 def check_install(container):
 	"""Checks if DIAMOND is installed inside the container."""
@@ -67,6 +91,7 @@ def main(args=None):
 	#	msg("Error: DIAMOND is not installed or not working.", log_level=logging.ERROR)
 	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
+	raw_out = f"temp/cardres/{genome}.cardres.tsv"
 	outfile = pargs.output if pargs.output else f"types/cardres/{genome}.cardres.tsv"
 	
 	pargs.container = ast.literal_eval(pargs.container)
@@ -78,9 +103,11 @@ def main(args=None):
 		msg(f"{outfile} exists, skipping {module_name}")
 		return
 	
-	create_paths(Path(outfile).parent, pargs.db_path)
-	
-	run_analysis(genome, pargs.assembly, pargs.db_path, pargs.db_name, outfile, pargs.threads, container_diamond)
+	create_paths(Path(outfile).parent, pargs.db_path, Path(raw_out).parent)
+	if not os.path.isfile(raw_out):
+		run_analysis(genome, pargs.assembly, pargs.db_path, pargs.db_name, raw_out, pargs.threads, container_diamond)
+		
+	parse_raw(raw_out, outfile)
 
 
 if __name__ == "__main__":

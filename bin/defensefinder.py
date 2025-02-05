@@ -14,15 +14,16 @@ def parse_args(args=None):
 	parser.add_argument("-output", help="Output file. Default=result/defensefinder/<genome>.tsv")
 	parser.add_argument("-tmp",help="Temporary dir", default="temp/defensefinder/")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-db_path", help="Path for defensefinder models")
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/defensefinder_1.0.sif")
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 
 
-def run_analysis(assembly, outfolder, threads, container):
+def run_analysis(assembly, outfolder, threads, container, db_path):
 	"""Runs DefenseFinder on the given assembly file."""
-	result = run_command(f"defense-finder run -o {outfolder} -w {threads} {assembly}", container=container)
+	result = run_command(f"defense-finder run -o {outfolder} -w {threads} {assembly} --models-dir={db_path}", container=container)
 	
 	#if result.stderr or "Error" in result.stdout:
 	#	msg(f"DefenseFinder failed: {result.stderr or result.stdout}", log_level=logging.ERROR)
@@ -64,6 +65,12 @@ def read_output(outfile):
 		return {"defensefinder": "NA"}
 	return read_oneliner_table(outfile)
 
+def install_database(db_path, db_name=None, container=None):
+	if os.path.isdir(db_path):
+		msg(f"DefenseFinder database is already installed here: {db_path}")
+		return
+	run_command(f"defense-finder update --models-dir {db_path}", container=container)
+
 def check_install(container):
 	"""Checks if DefenseFinder is installed inside the container."""
 	return check_install_general("defense-finder", "version", container=container)
@@ -88,7 +95,7 @@ def main(args=None):
 	create_paths(pargs.tmp, Path(outfile).parent)
 	
 	if not os.path.isfile(df_raw):
-		run_analysis(pargs.assembly, pargs.tmp, pargs.threads, pargs.container)
+		run_analysis(pargs.assembly, pargs.tmp, pargs.threads, pargs.container, pargs.db_path)
 
 	process_defensefinder_raw(df_raw, outfile)
 

@@ -24,7 +24,7 @@ def install_database(db_path, db_name, container):
 	"""Installs database if not already present"""
 	db_dir = os.path.join(db_path, "lineages", db_name)
 	if os.path.isdir(db_dir):
-		msg(f"Database {db_name} already exists. Skipping installation.", log_level=logging.INFO)
+		msg(f"BUSCO database already installed here: {db_dir}", onscreen=True)
 		return
 	
 	msg(f"Installing BUSCO database: {db_name} at {db_path}", log_level=logging.INFO)

@@ -12,7 +12,8 @@ import gzip
 from Bio import SeqIO
 import pdb
 import ast
-
+import tempfile
+import gc
 
 def convert_cmd_to_runcmd(cmd, container=None, bind = None, singularity_cmd = "exec"):
 	"""Converts a command into a Singularity-compatible format if a container is used."""
@@ -22,7 +23,7 @@ def convert_cmd_to_runcmd(cmd, container=None, bind = None, singularity_cmd = "e
 		cmd = cmd.split()
 	if container is not None:
 		bind_option = ["-B", ",".join(bind)] if bind else []
-		cmd = ["singularity", "--no-home", "--cleanenv", "-s", "-q", singularity_cmd] + bind_option + [container]  + cmd
+		cmd = ["singularity", "-s", "-q", singularity_cmd, "--no-home", "--cleanenv"] + bind_option + [container]  + cmd
 	return cmd
 
 
@@ -50,19 +51,24 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, sing
 	# Convert command to Singularity-compatible format if container is used
 	runcmd = convert_cmd_to_runcmd(cmd, container, bind, singularity_cmd)
 	msg(f"Executing: {' '.join(runcmd)}")
-	stdout, stderr = "", ""
+	stdout_result, stderr_result = "", ""
+	singularity_tmpdir = None
 	try:
 		# Open output/error files if provided
-		out_handle = open(outfile, "w") if outfile else None
-		err_handle = open(errfile, "w") if errfile else None
-
+		out_handle = open(outfile, "w") if outfile else subprocess.PIPE
+		err_handle = open(errfile, "w") if errfile else subprocess.PIPE
+		env = os.environ.copy()
+		if container is not None:
+			singularity_tmpdir = tempfile.mkdtemp(dir="/node10_R10/tmp")
+			env["SINGULARITY_TMPDIR"] = singularity_tmpdir
+			
 		# Always capture both stdout and stderr
-		result = subprocess.run(runcmd, check=True, text=True, stdout=out_handle if outfile else subprocess.PIPE, stderr=err_handle if errfile else subprocess.PIPE)
+		result = subprocess.run(runcmd, check=True, text=True, stdout=out_handle,stderr=err_handle, env=env)
 
 		# Close file handles if opened
-		if out_handle:
+		if outfile:
 			out_handle.close()
-		if err_handle:
+		if errfile:
 			err_handle.close()
 
 		# Extract captured stdout and stderr
@@ -73,8 +79,14 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, sing
 		msg(f"System command failed with error: {e}", log_level=logging.ERROR)
 		stdout_result = e.stdout.strip() if e.stdout else ""
 		stderr_result = e.stderr.strip() if e.stderr else ""
-	finally:
-		return CommandResult(stdout=stdout_result, stderr=stderr_result)
+
+	if singularity_tmpdir is not None:
+		try:
+			shutil.rmtree(singularity_tmpdir, ignore_errors=True)
+		except Exception as e:
+			msg(f"Warning: failed to clean up {singularity_tmpdir}: {e}", onscreen=True)
+	gc.collect()
+	return CommandResult(stdout=stdout_result, stderr=stderr_result)
 
 
 
@@ -107,11 +119,33 @@ def mkdir_force(path):
 	Path(path).mkdir(parents=True, exist_ok=True)
 
 
-def msg(txt, onscreen=False, log_level=logging.INFO):
+class Color:
+	"""ANSI color codes for console output."""
+	RESET = "\033[0m"
+	RED = "31"
+	GREEN = "32"
+	YELLOW = "33"
+	BLUE = "34"
+	MAGENTA = "35"
+	CYAN = "36"
+	WHITE = "37"
+	BRIGHT_RED = "91"
+	BRIGHT_GREEN = "92"
+	BRIGHT_YELLOW = "93"
+	BRIGHT_BLUE = "94"
+	BRIGHT_MAGENTA = "95"
+	BRIGHT_CYAN = "96"
+	BRIGHT_WHITE = "97"
+
+def msg(txt, onscreen=False, log_level=logging.INFO, color=None):
 	"""Logs and prints txt. onscreen: whether to print the message to the console. log_level: logging.INFO or logging.ERROR"""
 	logging.log(log_level, txt)
+	if color:
+		onscreen = True
 	if onscreen:
-		print(f'{time.strftime("%H:%M:%S")} {txt}')
+		color_code = f"\033[{color}m" if color else ""
+		reset_code = Color.RESET
+		print(f'{color_code}{time.strftime("%H:%M:%S")} {txt}{reset_code}')
 
 def init_logging(log_dir="Logging", log_level=logging.INFO):
 	"""

@@ -24,17 +24,18 @@ def parse_args(args=None):
 def run_analysis(assembly, tmpdir, db_path, db_name, container):
 	run_command(f"mlst -i {assembly} -x -p {db_path} -o {tmpdir} -t {tmpdir} -s {db_name} -q", container = container)
 
-def parse_raw_mlst(mlst_result_txt, output): #TODO
+def parse_raw_mlst(mlst_result_txt, output):
 	with open(mlst_result_txt) as f:
-		st = None
+		st = "NA"
 		for line in f:
 			line = line.strip()
 			if line.startswith("Sequence Type"):
-				if (st := line.split()[-1]) != "Unknown":
-					break
-			elif line.startswith("Nearest"):
-				st = f"Near:{line.split()[-1]}"
+				if (st := line.split()[-1]) == "Unknown":
+					st = "NA"
 				break
+			###elif line.startswith("Nearest"):
+			###	st = f"Near:{line.split()[-1]}"
+			###	break
 	with open(output, "w") as g:
 		g.write(st)
 
@@ -51,7 +52,7 @@ def main(args=None):
 	##	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/mlst/{genome}.mlst.{pargs.db_name}.tsv"
-	tmpdir = pargs.tmp if pargs.tmp else f"temp/mlst.{pargs.db_name}"
+	tmpdir = pargs.tmp if pargs.tmp else f"temp/{genome}.mlst.{pargs.db_name}"
 	
 	mlst_tmp_out_tab = os.path.join(tmpdir,"results_tab.tsv")
 	mlst_tmp_out_txt = os.path.join(tmpdir,"results.txt")
