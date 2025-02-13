@@ -16,7 +16,7 @@ def parse_args(args=None):
 	parser.add_argument("-tmp",help="Temporary dir, default=temp/mlst.<db>")
 	parser.add_argument("-db_path", help="Database path",default = "/node8_R10/kintses_lab/databases/mlst/mlst_db/")
 	parser.add_argument("-db_name", help="Database (e.g. ecoli or ecoli_2)", required=True)
-	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/mlst_1.0.sif")
+	parser.add_argument("-container", help="Singularity container for executing script")
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 

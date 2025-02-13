@@ -1,4 +1,3 @@
-#TODO: it's only a stub - if you ever want to run it, please edit
 from basic_functions import *
 
 module_name = "virulencefinder"
@@ -8,70 +7,44 @@ def parse_args(args=None):
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 	parser.add_argument("-assembly", help="Assembly file. Only fasta supported",required=True)
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-output", help="Output file, default: types/serotypefinder/<genome>.serotypefinder.tsv")
-	parser.add_argument("-tmp",help="Temporary dir", default="temp/serotypefinder")
-	parser.add_argument("-db_path", help="Serotypefinder download path",default = "databases")
-	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
+	parser.add_argument("-output", help="Output file, default: types/virulencefinder/<genome>.virulencefinder.tsv")
+	parser.add_argument("-tmp",help="Temporary dir, default: temp/virulencefinder/<genome>_virulencefinder")
+	parser.add_argument("-db_name", help="Virulencefinder database name (db path is hardcoded in virulencefinder)",default="virulence_ecoli")
+	parser.add_argument("-container", default="/node8_R10/vasarhelyib/containers/mesti90-virulencefinder-1.0.sif")
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
-def install_database(path):
-	wd = Path.cwd()
-	path = Path(path).absolute()
-	try:
-		mkdir_force(path.parent)
-		if not os.path.isdir(path):
-			os.chdir(path)
-			run_command("git clone https://bitbucket.org/genomicepidemiology/serotypefinder_db.git")
-		os.chdir(Path(path/"serotypefinder_db"))
-		if not all(os.path.isfile(f) for f in [f"{pre}.{suf}" for pre in ["H_type", "O_type"] for suf in ["comp.b","length.b","name","seq.b"]]:
-			run_command(f"python3 ./INSTALL.py")
-	except:
-		pass
-	finally:
-		os.chdir(wd)
-
-
-def run_analysis(genome, assembly, db_path, res_path, tmp_path):
-	if not os.path.isfile(Path(res_path/"results_tab.tsv")):
-		run_command(f"virulencefinder -i {assembly} -p {db_path} -x -o {res_path} -tmp {tmp_path} -q")
+def run_analysis(assembly, db_name, tmp_path, container):
+	if not os.path.isfile(os.path.join(tmp_path,"results_tab.tsv")):
+		run_command(f"python -m virulencefinder.__main__ -ifa {assembly} -o {tmp_path} -x -q -d {db_name}",container=container,singularity_cmd="exec")
 
 def parse_result(rawfile, outfile):
 	df = pd.read_csv(rawfile,sep="\t")
-	types = {"H": set(), "O": set()}
-	for item in df["Serotype"].dropna().tolist():
-		if len(item):
-			if (x := item[0]) in types:
-				types[x].add(item)
 	with open(outfile, "w") as g:
-		wtr = csv.writer(g, delimiter="\t")
-		wtr.writerow(["H-type", "O-type"])
-		wtr.writerow(["|".join(types["H"]), "|".join(types["O"])]
-
+		g.write(",".join(sorted(map(str,df["Virulence factor"].unique()))))
+		g.write("\n")
+	msg(f"Ready with {outfile}")
 
 def read_output(outfile):
-	return read_oneliner_table(outfile)
-
-def check_install():
-	return check_install_general("serotypefinder", "-h")
+	return {"virulencefinder": (get_file_content(outfile) if os.path.outfile() else None)}
 
 def main(args=None):
-	msg("virulencefinder is not installed yet, please consider developing it")
-	exit()
-	if not check_install():
-		return
 	pargs = parse_args(args)
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
-	outfile = pargs.output if pargs.output else f"types/serotypefinder/{genome}.serotypefinder.tsv"
-
+	outfile = pargs.output if pargs.output else f"types/virulencefinder/{genome}.virulencefinder.tsv"
+	tempdir = pargs.tmp if pargs.tmp else f"temp/virulencefinder/{genome}_virulencefinder"
+	rawfile = os.path.join(tempdir, "results_tab.tsv")
+	
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
 		msg(f"{outfile} exists, skipping busco")
 		return
 	
-	create_paths(pargs.tmp, Path(outfile).parent, pargs.db_path)
+	create_paths(tempdir, Path(outfile).parent)
 	
-	run_analysis(genome, pargs.assembly, outfile)
+	if not os.path.isfile(rawfile):
+		run_analysis(pargs.assembly, pargs.db_name, tempdir, pargs.container)
+	parse_result(rawfile, outfile)
 
 if __name__ == "__main__":
 	main()

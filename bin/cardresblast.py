@@ -68,7 +68,7 @@ def parse_raw(raw_out, outfile):
 
 	# Write the Subject IDs to the output file, joined by "|"
 	with open(outfile, "w") as g:
-		g.write("|".join(df["Subject ID"].astype(str)))
+		g.write("|".join(sorted(map(str, df["Subject ID"].unique()))))
 	
 	msg(f"Ready with {outfile}")
 
