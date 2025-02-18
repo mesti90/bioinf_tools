@@ -94,7 +94,7 @@ def main(args=None):
 	raw_out = f"temp/cardres/{genome}.cardres.tsv"
 	outfile = pargs.output if pargs.output else f"types/cardres/{genome}.cardres.tsv"
 	
-	pargs.container = ast.literal_eval(pargs.container)
+	pargs.container = ast.literal_eval(pargs.container) if isinstance(pargs.container, str) else pargs.container
 	
 	container_diamond = pargs.container.get("diamond", None) if isinstance (pargs.container, dict) else None
 	

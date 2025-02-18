@@ -60,9 +60,6 @@ def process_defensefinder_raw(raw, outfile):
 
 def read_output(outfile):
 	"""Reads DefenseFinder output and returns the extracted data."""
-	if not os.path.isfile(outfile):
-		msg(f"Warning: Output file {outfile} not found.", log_level=logging.WARNING)
-		return {"defensefinder": "NA"}
 	return read_oneliner_table(outfile)
 
 def install_database(db_path, db_name=None, container=None):

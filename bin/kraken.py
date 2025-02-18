@@ -41,9 +41,8 @@ def install_database(db_path, db_name, container):
 def process_kraken_report(genome, kraken_report, kraken_out):
 	"""Process Kraken2 report extracting the most frequent taxon."""
 	msg(f"Processing {kraken_report}")
-	fieldnames = ["assembly", "kraken2_taxid", "kraken2_taxon_name", "kraken2_taxid_freq"]
+	fieldnames = ["kraken2_taxid", "kraken2_taxon_name", "kraken2_taxid_freq"]
 	outrow = {x:"NA" for x in fieldnames}
-	outrow["assembly"] = genome
 	frequency = 0
 	with open(kraken_report) as f, open(kraken_out,"w") as g:
 		wtr = csv.DictWriter(g,delimiter="\t", fieldnames=fieldnames)

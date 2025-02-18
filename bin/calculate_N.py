@@ -35,7 +35,8 @@ def run_analysis(fa, N, output):
 	msg(f"Ready with {output}")
 
 def read_output(output):
-	return {f"N{pargs.N}": get_file_content(output)}
+	key = output.split(".")[-2]
+	return {key: get_file_content(output)}
 
 
 def main(args=None):

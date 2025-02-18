@@ -40,7 +40,8 @@ def parse_raw_mlst(mlst_result_txt, output):
 		g.write(st)
 
 def read_output(outfile):
-	return {f"mlst.{pargs.db_name}": get_file_content(outfile)}
+	key = outfile.split(".")[-2]
+	return {key: get_file_content(outfile)}
 
 def check_install(container):
 	return check_install_general("mlst", "-h", container=container)
@@ -52,7 +53,7 @@ def main(args=None):
 	##	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/mlst/{genome}.mlst.{pargs.db_name}.tsv"
-	tmpdir = pargs.tmp if pargs.tmp else f"temp/{genome}.mlst.{pargs.db_name}"
+	tmpdir = pargs.tmp if pargs.tmp else f"temp/mlst/{genome}.mlst.{pargs.db_name}"
 	
 	mlst_tmp_out_tab = os.path.join(tmpdir,"results_tab.tsv")
 	mlst_tmp_out_txt = os.path.join(tmpdir,"results.txt")

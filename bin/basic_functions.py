@@ -198,13 +198,34 @@ def create_paths(*args):
 
 def get_file_content(filename):
 	"""Reads and returns the content of a file."""
+	if not os.path.isfile(filename):
+		result = "NA"
 	with open_file(filename) as f:
-		return f.read().strip()
+		result = f.read().strip()
+		if result == "":
+			result = "NA"
+	return result
+
+def safe_isnan(value):
+	try:
+		return np.isnan(value)
+	except Exception:
+		return False
 
 def read_oneliner_table(fname, sep="\t"):
 	"""Reads a one-liner table into a dictionary."""
-	df = pd.read_csv(fname, sep=sep)
-	return dict(zip(df.iloc[0], df.iloc[1]))
+	outdict = OrderedDict()
+	try:
+		if os.path.exists(fname) and os.path.getsize(fname):
+			df = pd.read_csv(fname, sep=sep, header=None)
+			if len(df) >= 2:
+				outdict = OrderedDict(zip(df.iloc[0], df.iloc[1]))
+	except:
+		pass
+	for key, value in outdict.items():
+		if value in ["", "nan"] or safe_isnan(value):
+			outdict[key] = "NA"
+	return outdict
 
 def filter_args(parser, args):
 	"""Filters out command-line arguments not recognized by the parser."""

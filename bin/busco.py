@@ -83,10 +83,6 @@ def parse_busco(busco_raw, outfile): #TODO
 
 def read_output(outfile):
 	"""Reads BUSCO output file and returns the completeness score as a dictionary."""
-	if not os.path.isfile(outfile):
-		msg(f"Warning: BUSCO output file {outfile} not found.", log_level=logging.WARNING)
-		return {"busco": "NA"}
-		
 	return {"busco": get_file_content(outfile)}
 
 def check_install(container):
@@ -101,6 +97,7 @@ def main(args=None):
 	
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
 	outfile = pargs.output if pargs.output else f"types/busco/{genome}.busco.tsv"
+	tmpfile = os.path.join(pargs.tmp, f"{genome}.busco.raw.txt")
 
 	# Skip processing if output already exists
 	if os.path.isfile(outfile):
@@ -109,7 +106,10 @@ def main(args=None):
 	
 	create_paths(pargs.tmp, Path(outfile).parent, pargs.db_path)
 	
-	run_analysis(genome, pargs.assembly, outfile,pargs.container, pargs.db_path, pargs.db_name, pargs.tmp)
+	if not os.path.isfile(tmpfile):
+		run_analysis(genome, pargs.assembly, tmpfile, pargs.container, pargs.db_path, pargs.db_name, pargs.tmp)
+	
+	parse_busco(tmpfile, outfile)
 
 if __name__ == "__main__":
 	main()
