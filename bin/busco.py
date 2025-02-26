@@ -42,11 +42,10 @@ def run_analysis(genome, assembly, busco_final_out, container, db_path, db_name,
 	busco_resdir = os.path.join(tmpdir,busco_result)
 	busco_out_file = os.path.join(busco_resdir,f"short_summary.specific.{db_name}.{busco_result}.txt")
 	if os.path.isfile(busco_out_file) or os.path.isfile(busco_final_out):
-		msg(f"BUSCO output for {genome} already exists. Skipping.", log_level=logging.INFO)
-		return
-	
-	msg(f"Running BUSCO for {genome}", log_level=logging.INFO)
-	run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline", container=container)
+		msg(f"BUSCO output for {genome} already exists, either {busco_out_file} or {busco_final_out} has been found. Skipping.", log_level=logging.INFO)
+	else:
+		msg(f"Running BUSCO for {genome}", log_level=logging.INFO)
+		run_command(f"busco -f -q -i {assembly} -l {db_name} -m genome -o {busco_result} --download_path {db_path} --out_path {tmpdir} --offline", container=container)
 
 	# Move output file if it exists
 	if os.path.isfile(busco_out_file):
