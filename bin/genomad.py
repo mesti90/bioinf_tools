@@ -21,7 +21,7 @@ def parse_args(args=None):
 
 def run_analysis(sample, assembly, outdir, db, threads, container):
 	"""Runs Genomad end-to-end analysis."""
-	result = run_command(f"end-to-end --conservative --splits 8 --cleanup --quiet -t {threads} {assembly} {outdir} {db}", container=container, singularity_cmd='run', bind="")
+	result = run_command(f"end-to-end --conservative --splits 8 --cleanup --quiet -t {threads} {assembly} {outdir} {db}", container=container, singularity_cmd='run')
 
 def process_genomad_result(plasmid_file, virus_file, outfile):
 	"""Processes Genomad results to extract plasmid and viral lengths along with AMR genes."""

@@ -18,12 +18,12 @@ import gc
 def convert_cmd_to_runcmd(cmd, container=None, bind = None, singularity_cmd = "exec"):
 	"""Converts a command into a Singularity-compatible format if a container is used."""
 	if bind is None:
-		bind = ["/node10_R10","/node8_R10",  "/scratch", "/node10_R10/tmp:/tmp"]
+		bind = ["/node10_R10","/node8_R10",  "/scratch", "/node8_R10/tmp:/tmp"]
 	if isinstance(cmd, str):
 		cmd = cmd.split()
 	if container is not None:
 		bind_option = ["-B", ",".join(bind)] if bind else []
-		cmd = ["singularity", "-s", "-q", singularity_cmd, "--no-home", "--cleanenv"] + bind_option + [container]  + cmd
+		cmd = ["singularity", "-s", "-q", singularity_cmd, "--no-home"] + bind_option + [container]  + cmd
 	return cmd
 
 
@@ -76,7 +76,7 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, sing
 		stderr_result = result.stderr.strip() if result.stderr else ""
 
 	except subprocess.CalledProcessError as e:
-		msg(f"System command failed with error: {e}", log_level=logging.ERROR)
+		msg(f"System command failed with error: {e}\nSTDERR: {e.stderr}", log_level=logging.ERROR, onscreen = True)
 		stdout_result = e.stdout.strip() if e.stdout else ""
 		stderr_result = e.stderr.strip() if e.stderr else ""
 
