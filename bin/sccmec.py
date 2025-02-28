@@ -46,9 +46,13 @@ def parse_raw_sccmec(raw_file, outfile):
 	
 	# Replace 'multiple' with 'NA'
 	df.replace("multiple", "NA", inplace=True)
+	df.replace("-", "NA", inplace=True)
 	
 	# Save final processed output
 	df.to_csv(outfile, sep='\t', index=False)
+
+def read_output(outfile):
+	return read_oneliner_table(outfile)
 
 def main(args=None):
 	"""Main execution function"""
