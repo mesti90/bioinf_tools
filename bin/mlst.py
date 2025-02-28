@@ -21,6 +21,21 @@ def parse_args(args=None):
 	return parser.parse_args(args)
 
 
+def install_database(db_path=None,db_name="",container=None):
+	path = Path(db_path).absolute()
+	if str(path).endswith("mlst_db"):
+		path = path.parent
+	path_of_db = Path(path/"mlst_db")
+	try:
+	#if True:
+		mkdir_force(path)
+		if not os.path.isdir(path_of_db):
+			run_command(f"git clone https://bitbucket.org/genomicepidemiology/mlst_db.git {path_of_db}")
+		msg(f"MLST database installed here: {path_of_db}")
+	except Exception as e:
+		msg(f"MLST database error: {e}")
+	
+
 def run_analysis(assembly, tmpdir, db_path, db_name, container):
 	run_command(f"mlst -i {assembly} -x -p {db_path} -o {tmpdir} -t {tmpdir} -s {db_name} -q", container = container)
 

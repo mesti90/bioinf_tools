@@ -20,6 +20,17 @@ def parse_args(args=None):
 	return parser.parse_args(args)
 
 
+def install_database(db_path=None,db_name="",container=None):
+	path = Path(db_path).absolute()
+	try:
+		if not os.path.isdir(path_of_db):
+			mkdir_force(path.parent)
+			run_command(f"git clone https://bitbucket.org/genomicepidemiology/spatyper_db.git {path_of_db}", container = container)
+		msg(f"SPAtyper database installed here: {path_of_db}")
+	except Exception as e:
+		msg(f"SPAtyper database error: {e}")
+	
+
 def run_analysis(assembly, tmpdir, db_path, container):
 	db_path = os.path.abspath(db_path)
 	assembly = os.path.abspath(assembly)
@@ -44,13 +55,16 @@ def parse_raw_spatyper(raw, outfile):
 
 def read_output(outfile):
 	key = outfile.split(".")[-2]
-	return {key: get_file_content(outfile)}
+	content = get_file_content(outfile)
+	if content in ['', 'unknown']:
+		content = "NA"
+	return {key: content}
 
 def check_install(container):
 	return check_install_general("spatyper", "-h", container=container)
 
 def main(args=None):
-	global pargs
+
 	pargs = parse_args(args)
 	##if not check_install(pargs.container):
 	##	return
