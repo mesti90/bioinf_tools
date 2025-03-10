@@ -164,7 +164,7 @@ def read_sample_table(filepath, exclude_file=None, sep="\t"):
 	msg(f"Processing {len(samples)} samples",onscreen=True,color=Color.YELLOW)
 	return samples
 
-def set_tools(species, sample=None,threads=1, selected_tools=None):
+def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	genome = sample.genome if sample else ""
 	assembly = sample.assembly if sample else ""
 	unzipped_assembly = sample.unzipped_assembly if sample else ""
@@ -175,29 +175,29 @@ def set_tools(species, sample=None,threads=1, selected_tools=None):
 	
 	
 	common_tools = {
-		"calculate_N95": Tool(name="N95", module_name="calculate_N", assembly=sample.assembly, genome=sample.genome,
-			output=os.path.join("types", "calculate_N95", f"{sample.genome}.calculate_N95.tsv"), N=95),
-		"calculate_N50": Tool(name="N50", module_name="calculate_N", assembly=sample.assembly, genome=sample.genome,
-			output=os.path.join("types", "calculate_N50", f"{sample.genome}.calculate_N50.tsv"), N=50),
-		"gc_content": Tool(name="gc_content", module_name="gc_content", assembly=sample.assembly, genome=sample.genome,
-			output=os.path.join("types", "gc_content", f"{sample.genome}.gc_content.tsv"),
+		"calculate_N95": Tool(name="N95", module_name="calculate_N", assembly=assembly, genome=genome,
+			output=os.path.join("types", "calculate_N95", f"{genome}.calculate_N95.tsv"), N=95),
+		"calculate_N50": Tool(name="N50", module_name="calculate_N", assembly=assembly, genome=genome,
+			output=os.path.join("types", "calculate_N50", f"{genome}.calculate_N50.tsv"), N=50),
+		"gc_content": Tool(name="gc_content", module_name="gc_content", assembly=assembly, genome=genome,
+			output=os.path.join("types", "gc_content", f"{genome}.gc_content.tsv"),
 			docker_provider="staphb", docker_source="seqtk", docker_version="1.4", container_dir=container_dir),
-		"defensefinder": Tool(name="defensefinder", module_name="defensefinder", assembly=sample.assembly, genome=sample.genome,
-			output=os.path.join("types", "defensefinder", f"{sample.genome}.defensefinder.tsv"), threads=threads, 
-			db_path="/databases/defensefinder",
+		"defensefinder": Tool(name="defensefinder", module_name="defensefinder", assembly=assembly, genome=genome,
+			output=os.path.join("types", "defensefinder", f"{genome}.defensefinder.tsv"), threads=threads, 
+			db_path=os.path.join(db_dir, "defensefinder"),
 			docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", container_dir=container_dir),
-		"orf_predict": Tool(name="orf_predict", module_name="orf_predict", assembly=sample.unzipped_assembly, genome=sample.genome,
-			output=sample.orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", container_dir=container_dir),
-		"cardresblast": Tool(name="cardresblast", module_name="cardresblast", assembly=sample.orf, genome=sample.genome,
-			output=os.path.join("types", "cardresblast", f"{sample.genome}.cardresblast.tsv"),
-			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir="/containers",
-			aa=True, db_path="/databases/cardres/v250203", db_name="cardres.dmnd", threads=threads),
-		"kraken": Tool(name="kraken", module_name="kraken", assembly=sample.unzipped_assembly, genome=sample.genome,
-			output=os.path.join("types", "kraken", f"{sample.genome}.kraken.tsv"), db_path="/databases/kraken2", db_name="bacteria_v230502", threads=threads,
-			docker_provider="staphb", docker_source="kraken2", docker_version="2.1.3", container_dir="/containers"),
-		"genomad": Tool(name="genomad", module_name="genomad", assembly=sample.assembly, genome=sample.genome,
-			output=os.path.join("types", "genomad", f"{sample.genome}.genomad.tsv"), db_path="/databases/genomad/genomad_v1.7", threads=threads,
-			docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", container_dir="/containers"),
+		"orf_predict": Tool(name="orf_predict", module_name="orf_predict", assembly=unzipped_assembly, genome=genome,
+			output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", container_dir=container_dir),
+		"cardresblast": Tool(name="cardresblast", module_name="cardresblast", assembly=orf, genome=genome,
+			output=os.path.join("types", "cardresblast", f"{genome}.cardresblast.tsv"),
+			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
+			aa=True, db_path=os.path.join(db_dir,"cardres","v250203"), db_name="cardres.dmnd", threads=threads),
+		"kraken": Tool(name="kraken", module_name="kraken", assembly=unzipped_assembly, genome=genome,
+			output=os.path.join("types", "kraken", f"{genome}.kraken.tsv"), db_path=os.path.join(db_dir,"kraken2"), db_name="bacteria_v230502", threads=threads,
+			docker_provider="staphb", docker_source="kraken2", docker_version="2.1.3", container_dir=container_dir),
+		"genomad": Tool(name="genomad", module_name="genomad", assembly=assembly, genome=genome,
+			output=os.path.join("types", "genomad", f"{genome}.genomad.tsv"), db_path=os.path.join(db_dir,"genomad","genomad_v1.7"), threads=threads,
+			docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", container_dir=container_dir),
 	}
 	tools_different_databases = {
 		"busco": Tool(name="busco", module_name="busco", assembly=unzipped_assembly, genome=genome,
@@ -233,7 +233,7 @@ def set_tools(species, sample=None,threads=1, selected_tools=None):
 		"sccmec": Tool(name="sccmec", module_name="sccmec", assembly=unzipped_assembly, genome=genome,
 			output=os.path.join(type_dir, "sccmec", f"{genome}.sccmec.tsv"),
 			docker_provider="mesti90", docker_source="sccmec", docker_version="1.0", container_dir = container_dir),
-		}
+		},
 	"ecoli":
 		{
 		"serotypefinder": Tool(name="serotypefinder", module_name="serotypefinder", assembly=unzipped_assembly, genome=genome,
@@ -243,7 +243,7 @@ def set_tools(species, sample=None,threads=1, selected_tools=None):
 	}
 	
 	
-	tools = {**common_tools, **tools_different_databases, **species_tools[species]}
+	all_tools = {**common_tools, **tools_different_databases, **species_tools[species]}
 	
 	if hasattr(sample, "tools_to_run"):
 		tools_to_return = { tool: all_tools[tool] for tool in sample.tools_to_run if tool in all_tools }
@@ -254,7 +254,8 @@ def set_tools(species, sample=None,threads=1, selected_tools=None):
 	
 	if any(getattr(tool, "aa", False) for tool in tools_to_return.values()):
 		if "orf_predict" not in tools_to_return:
-			tools_to_return["orf_predict"] = all_tools["orf_predict"]
+			if not os.path.isfile(all_tools["orf_predict"].output):
+				tools_to_return["orf_predict"] = all_tools["orf_predict"]
 
 	return tools_to_return, all_tools
 
@@ -377,8 +378,8 @@ def process_typing_results_for_all_samples(samples, dates_and_locations=None, se
 	write_typing_results(results_dict, dates_and_locations, output_file)
 
 	
-def process_sample(sample, threads = 1, selected_tools=None):
-	tools, _ = set_tools(sample,selected_tools=selected_tools)
+def process_sample(sample, threads = 1, selected_tools=None,species=None):
+	tools, _ = set_tools(sample=sample,selected_tools=selected_tools, species=species)
 	if not len(tools):
 		return
 	msg(f"{sample.genome}: running {len(tools)} tool(s): {','.join(tools.keys())}",onscreen=True,color=Color.CYAN)
@@ -454,7 +455,7 @@ def process_all_samples(samples, pargs):
 	
 	msg(f"Processing {total_samples} sample(s) with {pargs.threads} thread(s), using {pargs.threads_per_sample} thread(s) per sample", onscreen=True, color=Color.YELLOW)
 	
-	run_args = [(sample, pargs.threads_per_sample, pargs.tools) for sample in samples]
+	run_args = [(sample, pargs.threads_per_sample, pargs.tools, pargs.species) for sample in samples]
 	
 	if debug or pargs.threads == 1:
 		for arg in run_args:
@@ -604,7 +605,7 @@ def main(args=None):
 	debug = pargs.debug
 	setup_environment()
 	init_logging()
-	tools, default_tools = set_tools(selected_tools=pargs.tools)
+	tools, default_tools = set_tools(selected_tools=pargs.tools, species = pargs.species)
 	msg("Validating tools", onscreen=True, color=Color.YELLOW)
 	if not validate_tools(tools):
 		exit()
@@ -630,7 +631,7 @@ def main(args=None):
 		for sample in all_samples:
 			sample.tools_to_run = []
 			for tool in tool_list:
-				if not os.path.exists(os.path.join("types",tool,f"{sample.genome}.{tool}.tsv")):
+				if not (os.path.exists(os.path.join("types",tool,f"{sample.genome}.{tool}.tsv")) or ((tool=="orf_predict") and  os.path.exists(os.path.join("proteins",f"{sample.genome}.faa")))):
 					sample.tools_to_run.append(tool)
 		
 	#complete_samples = [s for s in all_samples if not s.tools_to_run]
