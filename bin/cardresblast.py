@@ -5,14 +5,14 @@ import argparse
 from pathlib import Path
 import importlib
 
-module_name = "cardresblast"
+module_name = "diamond_blastp"
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 	parser.add_argument("-assembly", help="Assembly file. Only fasta supported",required=True)
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-output", help="Output file, default: types/cardres/<genome>.cardres.tsv")
+	parser.add_argument("-output", help="Output file, default: types/<db_name_base>/<genome>.<db_name_base>.tsv")
 	parser.add_argument("-db_path", help="CardRes database path",default ="/node8_R10/kintses_lab/databases/cardres/v250203")
 	parser.add_argument("-db_name", help="CardRes database name",default = "cardres.dmnd")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
@@ -38,9 +38,10 @@ def run_analysis(genome, assembly, db_path, db_name, outfile, threads, container
 	if os.path.isfile(outfile):
 		msg(f"Output already exists: {outfile}. Skipping analysis.", log_level=logging.INFO)
 		return
-		
+	
 	db = os.path.join(db_path, db_name)
-	result = run_command(f"diamond blastp -c1 --query {assembly} --db {db} --out {outfile} --sensitive --header --outfmt 6 qseqid sseqid length qlen slen qstart qend sstart send pident evalue bitscore qcovhsp scovhsp --query-cover 80 --query-gencode 11 --min-orf 1 --id 80 --threads {threads} --quiet --max-target-seqs 1", container)
+	cmd = f"diamond blastp -c1 --query {assembly} --db {db} --out {outfile} --sensitive --header --outfmt 6 qseqid sseqid length qlen slen qstart qend sstart send pident evalue bitscore qcovhsp scovhsp --query-cover 80 --query-gencode 11 --min-orf 1 --id 80 --threads {threads} --quiet --max-target-seqs 1"
+	result = run_command(cmd, container)
 	
 	#if result.stderr or "Error" in result.stdout:
 	#	msg(f"DIAMOND blastp execution failed: {result.stderr or result.stdout}", log_level=logging.ERROR)
@@ -73,12 +74,12 @@ def parse_raw(raw_out, outfile):
 	msg(f"Ready with {outfile}")
 
 
-def read_output(outfile):
+def read_output(outfile, dbname):
 	"""Reads the DIAMOND blastp output."""
 	if not os.path.isfile(outfile):
 		msg(f"Warning: Output file {outfile} not found.", log_level=logging.WARNING)
 		return {}
-	return {"cardres":get_file_content(outfile)}
+	return {dbname:get_file_content(outfile)}
 
 def check_install(container):
 	"""Checks if DIAMOND is installed inside the container."""
@@ -91,8 +92,9 @@ def main(args=None):
 	#	msg("Error: DIAMOND is not installed or not working.", log_level=logging.ERROR)
 	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
-	raw_out = f"temp/cardres/{genome}.cardres.tsv"
-	outfile = pargs.output if pargs.output else f"types/cardres/{genome}.cardres.tsv"
+	db_name = Path(db_name).stem
+	raw_out = f"temp/{db_name}/{genome}.{db_name}.tsv"
+	outfile = pargs.output if pargs.output else f"types/{db_name}/{genome}.{db_name}.tsv"
 	
 	pargs.container = ast.literal_eval(pargs.container) if isinstance(pargs.container, str) else pargs.container
 	

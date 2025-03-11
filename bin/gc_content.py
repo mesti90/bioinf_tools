@@ -21,11 +21,14 @@ def run_analysis(genome, assembly, gc_out_file, container):
 	'''Calculates GC content of a genome assembly and writes to output file.'''
 	comp = run_command(f"seqtk comp {assembly}", container=container).stdout.split("\n")
 	total_length, total_gc = 0, 0
-	for row in comp:
-		block = row.split()
-		total_length += int(block[1])
-		total_gc += int(block[3]) + int(block[4])
-	gc_content = total_gc / total_length if total_length else 0
+	try:
+		for row in comp:
+			block = row.split()
+			total_length += int(block[1])
+			total_gc += int(block[3]) + int(block[4])
+		gc_content = total_gc / total_length if total_length else 0
+	except:
+		gc_content = "NA"
 	with open(gc_out_file,"w") as g:
 		g.write(f"{gc_content:.3f}\n")
 	msg(f"Ready with {gc_out_file}")

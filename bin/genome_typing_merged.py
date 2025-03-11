@@ -20,8 +20,36 @@ import country_converter as coco
 import pandas as pd
 import numpy as np
 import re
+import gc
+import psutil
+import logging
 
-lock = mp.Lock()
+#memory_logger = None
+#
+#def init_memory_logger():
+#	global memory_logger
+#	memory_logger = logging.getLogger("memory_logger")
+#	memory_logger.setLevel(logging.INFO)
+#	memory_log_handler = logging.FileHandler("memory_usage.log")
+#	formatter = logging.Formatter("%(asctime)s [%(process)d] [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S")
+#	memory_log_handler.setFormatter(formatter)
+#	memory_logger.addHandler(memory_log_handler)
+#
+#init_memory_logger()
+#
+
+def log_memory(tag=""):
+	return
+	"""Log memory usage to a separate log file."""
+	process = psutil.Process(os.getpid())
+	mem = process.memory_info().rss / (1024 * 1024)  # Convert to MB
+	log_message = f"{tag} - Process {os.getpid()} using {mem:.2f} MB"
+
+	print(log_message)  # Still print to console
+	memory_logger.info(log_message)  # Log to memory_usage.log
+	
+gc.set_threshold(500, 5, 5)
+
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
@@ -188,7 +216,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 			docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", container_dir=container_dir),
 		"orf_predict": Tool(name="orf_predict", module_name="orf_predict", assembly=unzipped_assembly, genome=genome,
 			output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", container_dir=container_dir),
-		"cardresblast": Tool(name="cardresblast", module_name="cardresblast", assembly=orf, genome=genome,
+		"cardresblast": Tool(name="cardresblast", module_name="diamond_blastp", assembly=orf, genome=genome,
 			output=os.path.join("types", "cardresblast", f"{genome}.cardresblast.tsv"),
 			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
 			aa=True, db_path=os.path.join(db_dir,"cardres","v250203"), db_name="cardres.dmnd", threads=threads),
@@ -239,6 +267,10 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 		"serotypefinder": Tool(name="serotypefinder", module_name="serotypefinder", assembly=unzipped_assembly, genome=genome,
 			output=os.path.join(type_dir, "serotypefinder", f"{genome}.serotypefinder.tsv"), db_path=os.path.join(db_dir, "serotypefinder", "serotypefinder_db"),
 			docker_provider="mesti90", docker_source="serotypefinder", docker_version="1.0", container_dir = container_dir),
+		"papG": Tool(name="papG", module_name="diamond_blastp", assembly=orf, genome=genome,
+			output=os.path.join("types", "papG", f"{genome}.papG.tsv"),
+			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
+			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads),
 		}
 	}
 	
@@ -377,17 +409,26 @@ def process_typing_results_for_all_samples(samples, dates_and_locations=None, se
 	msg(f"Writing results to {output_file}",onscreen=True, color=Color.MAGENTA)
 	write_typing_results(results_dict, dates_and_locations, output_file)
 
+def wait_for_memory():
+	while psutil.virtual_memory().percent > 80:  # Wait if RAM usage >80%
+		log_memory("Waiting for memory to free up")
+		time.sleep(2)  # Wait 2 seconds and recheck
 	
 def process_sample(sample, threads = 1, selected_tools=None,species=None):
 	tools, _ = set_tools(sample=sample,selected_tools=selected_tools, species=species)
 	if not len(tools):
 		return
 	msg(f"{sample.genome}: running {len(tools)} tool(s): {','.join(tools.keys())}",onscreen=True,color=Color.CYAN)
+	log_memory(f"Before processing {sample.genome}")
 	
 	gunzip_needed = False
 	for tool in tools.values():
 		if hasattr(tool, "assembly") and tool.assembly == sample.unzipped_assembly:
 			gunzip_needed = True
+	
+	if not check_gz_integrity(sample.assembly):
+		msg(f"{sample.genome}: ERROR. {sample.assembly} is corrupt", color=Color.RED)
+		return
 	
 	if gunzip_needed:
 		gunzip(sample.assembly, sample.unzipped_assembly)
@@ -407,9 +448,14 @@ def process_sample(sample, threads = 1, selected_tools=None,species=None):
 		#?else:
 		tool.run(threads=threads)
 		gc.collect()
+		log_memory(f"After running {tool.module_name}")
 		msg(f"{sample.genome}: ready with {tool.module_name}", color=Color.GREEN) 
 	
 	msg(f"{sample.genome}: ready", onscreen=True, color=Color.YELLOW)
+	gc.collect()
+	log_memory(f"After processing {sample.genome}")
+	
+
 
 def validate_tools(tools):
 	problematic_modules = set()  # Store modules that failed to import
@@ -448,10 +494,22 @@ def print_tools(tools):
 	toolnames = ", ".join(tool.name for tool in tools.values())
 	msg(f"The following tool(s) will be applied: {toolnames}", onscreen=True, color=Color.MAGENTA)
 
+def worker(queue):
+	log_memory("Worker started")
+	while True:
+		args = queue.get()
+		if args is None:
+			break  # Exit signal
+		log_memory("Before processing")
+		process_sample(*args)
+		log_memory("After processing")
+
 def process_all_samples(samples, pargs):
 	total_samples = len(samples)
 	if (concurrence := min(total_samples, pargs.threads)) * pargs.threads_per_sample  > 48:
 		pargs.threads_per_sample = max(1, 48 // concurrence)
+	
+	random.shuffle(samples)
 	
 	msg(f"Processing {total_samples} sample(s) with {pargs.threads} thread(s), using {pargs.threads_per_sample} thread(s) per sample", onscreen=True, color=Color.YELLOW)
 	
@@ -460,12 +518,33 @@ def process_all_samples(samples, pargs):
 	if debug or pargs.threads == 1:
 		for arg in run_args:
 			process_sample(*arg)
-	else:
-		#with mp.Pool(pargs.threads,maxtasksperchild=30) as pool:
-		with mp.Pool(pargs.threads) as pool:
-			pool.starmap(process_sample, run_args)
+		
+		return
+		
+	queue = mp.Queue(maxsize=5)
+	num_workers = min(pargs.threads, mp.cpu_count() // 2)
+	workers = []
+	
+	for _ in range(num_workers):
+		p = mp.Process(target=worker, args=(queue,))
+		p.start()
+		workers.append(p)
+	
+	batch_size = 10
+	for i in range(0, len(samples), batch_size):
+		wait_for_memory()
+		for sample in samples[i:i + batch_size]:
+			queue.put((sample, pargs.threads_per_sample, pargs.tools, pargs.species))
+		time.sleep(0.1)  # Small delay to allow processing and free memory
 
-
+	# Send termination signals
+	for _ in range(num_workers):
+		queue.put(None)
+	
+	for p in workers:
+		p.join()
+		
+	
 def drop_outliers(data, column_method_pairs):
 	# Create a copy to avoid modifying the original dataframe
 	
@@ -645,7 +724,7 @@ def main(args=None):
 		install_databases(tools)
 		process_all_samples(pending_samples, pargs)
 	
-	collect_typing_results(all_samples, pargs.threads, pargs.typing_table)
+	#!collect_typing_results(all_samples, pargs.threads, pargs.typing_table)
 
 if __name__ == "__main__":
 	main()

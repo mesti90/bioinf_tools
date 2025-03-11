@@ -177,6 +177,22 @@ def remove_gz(filename):
 	"""Remove .gz from the end of the filename if present."""
 	return filename[:-3] if filename.endswith(".gz") else filename
 
+def check_gz_integrity(gz):
+	"""Checks the integrity of a gzip file using gzip -t."""
+	if not os.path.isfile(gz):
+		msg(f"ERROR: {gz} does not exist", log_level=logging.ERROR)
+		return False
+
+	cmd = ["gzip", "-t", gz]
+	res = run_command(cmd).stdout.strip()
+
+	if res == "":
+		msg(f"{gz} is OK")
+		return True
+	else:
+		msg(f"ERROR: {gz} is corrupt", log_level=logging.ERROR)
+		return False
+
 def gunzip(fname, target):
 	"""Decompresses a .gz file into a target file."""
 	mkdir_force(Path(target).parent)
