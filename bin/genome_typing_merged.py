@@ -271,6 +271,8 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 			output=os.path.join("types", "papG", f"{genome}.papG.tsv"),
 			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
 			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads),
+		"ectyper": Tool(name="ectyper", module_name="ectyper", assembly=unzipped_assembly, genome=genome,
+			output=os.path.join(type_dir, "ectyper", f"{genome}.ectyper.tsv"), docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", container_dir = container_dir),
 		}
 	}
 	

@@ -92,7 +92,7 @@ def main(args=None):
 	#	msg("Error: DIAMOND is not installed or not working.", log_level=logging.ERROR)
 	#	return
 	genome = pargs.genome if pargs.genome else get_basename(pargs.assembly)
-	db_name = Path(db_name).stem
+	db_name = Path(pargs.db_name).stem
 	raw_out = f"temp/{db_name}/{genome}.{db_name}.tsv"
 	outfile = pargs.output if pargs.output else f"types/{db_name}/{genome}.{db_name}.tsv"
 	
