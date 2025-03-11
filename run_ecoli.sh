@@ -1,0 +1,1 @@
+python3 bioinf_tools/bin/genome_typing_merged.py --species ecoli "$@"
