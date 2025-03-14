@@ -1,11 +1,6 @@
 #!/usr/bin/python3
 
 #TODO: limit singularity memory usage sensibly
-#TODO: this should be a script only for genome typing. Another script should be added to the repository which processes different species further.
-#E. coli scripts will come from the genome_typing.py: 	merge_tables(pargs.typing_table, pargs.sample_dates_locations, pargs.sample_sources_keywords, pargs.typing_table_with_metadata); filter_table(pargs.typing_table_with_metadata, pargs.filtered_table); 	create_prevalence_table(pargs.filtered_table, pargs.prevalence_table).
-#Staphylococcus scripts will come further
-#TODO: if typing result table exists, read the data from there, and only perform analysis for the missing tools
-
 
 from pathlib import Path
 import sys
@@ -23,6 +18,8 @@ import re
 import gc
 import psutil
 import logging
+import pickle
+from orderedset import OrderedSet
 
 #memory_logger = None
 #
@@ -63,12 +60,14 @@ def parse_args(args=None):
 	#parser.add_argument("-kraken_threads",help="Maximum number of kraken instances", type=int, default=8)
 	parser.add_argument("-t","--tools", help="Comma-separated list of tools to use", type=lambda x: x.split(','), default=None)
 	parser.add_argument("-debug", help="Debug", action="store_true")
-	parser.add_argument("-collect", help="Only collect avaiable results",action='store_true')
+	parser.add_argument("-collect", help="Only collect available results",action='store_true')
 	parser.add_argument("-typing_table",help="Typing table",default="results/typing_results.tsv")
+	parser.add_argument("-typing_table_with_metadata",help="Typing table",default="results/typing_results.metadata.tsv")
 	parser.add_argument("-filtered_table",help="Filtered table",default="results/typing_results_filtered.tsv")
 	parser.add_argument("-prevalence_table",help="Filtered table",default="results/typing_results_filtered_prevalence.tsv")
 	parser.add_argument("-incidence", help="Optional incidence matrix file (incidence_matrix.tsv)", default="")
 	parser.add_argument("-f","--force",help="Force overwriting typing table",action='store_true')
+	parser.add_argument("-sample_sources_keywords", help="File containing biosamples, collection dates, countries and cities", default="Metadata/urinary.selected_biosamples.sources_and_keywords.20250307.tsv")
 	return parser.parse_args(args)
 
 def setup_environment():
@@ -103,8 +102,22 @@ class Tool:
 		for key, value in kwargs.items():
 			setattr(self, key, value)
 		self.ready = False
-		self.set_module()
 		self.check_container()
+		type_dir = "types"
+		if self.module_name is None:
+			self.module_name = self.name
+		self.set_module()
+		if self.output is None:
+			if self.genome:
+				self.output = os.path.join(type_dir, self.name, f"{self.genome}.{self.name}.tsv")
+			else:
+				self.output = os.path.join(type_dir, self.name, f"*.{self.name}.tsv")
+		if self.outtype is None:
+			self.outtype = "tsv"
+		if self.sort is None:
+			self.sort = False
+		if self.add_toolname is None:
+			self.add_toolname = False
 	
 	def check_container_sub(self,source, provider, version):
 		container = os.path.join(self.container_dir, f"{provider}-{source}.{version}.sif")
@@ -203,43 +216,32 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	
 	
 	common_tools = {
-		"calculate_N95": Tool(name="N95", module_name="calculate_N", assembly=assembly, genome=genome,
-			output=os.path.join("types", "calculate_N95", f"{genome}.calculate_N95.tsv"), N=95),
-		"calculate_N50": Tool(name="N50", module_name="calculate_N", assembly=assembly, genome=genome,
-			output=os.path.join("types", "calculate_N50", f"{genome}.calculate_N50.tsv"), N=50),
-		"gc_content": Tool(name="gc_content", module_name="gc_content", assembly=assembly, genome=genome,
-			output=os.path.join("types", "gc_content", f"{genome}.gc_content.tsv"),
-			docker_provider="staphb", docker_source="seqtk", docker_version="1.4", container_dir=container_dir),
-		"defensefinder": Tool(name="defensefinder", module_name="defensefinder", assembly=assembly, genome=genome,
-			output=os.path.join("types", "defensefinder", f"{genome}.defensefinder.tsv"), threads=threads, 
-			db_path=os.path.join(db_dir, "defensefinder"),
+		"calculate_N95": Tool(name="calculate_N95", module_name="calculate_N", assembly=assembly, genome=genome, N=95, outtype="str"),
+		"calculate_N50": Tool(name="calculate_N50", module_name="calculate_N", assembly=assembly, genome=genome, N=50, outtype="str"),
+		"gc_content": Tool(name="gc_content", assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4", container_dir=container_dir, outtype="str"),
+		"defensefinder": Tool(name="defensefinder", assembly=unzipped_assembly, genome=genome, threads=threads, db_path=os.path.join(db_dir, "defensefinder"),
 			docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", container_dir=container_dir),
-		"orf_predict": Tool(name="orf_predict", module_name="orf_predict", assembly=unzipped_assembly, genome=genome,
-			output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", container_dir=container_dir),
+		"orf_predict": Tool(name="orf_predict", assembly=unzipped_assembly, genome=genome, output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", container_dir=container_dir, outtype="-"),
 		"cardresblast": Tool(name="cardresblast", module_name="diamond_blastp", assembly=orf, genome=genome,
-			output=os.path.join("types", "cardresblast", f"{genome}.cardresblast.tsv"),
-			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
-			aa=True, db_path=os.path.join(db_dir,"cardres","v250203"), db_name="cardres.dmnd", threads=threads),
-		"kraken": Tool(name="kraken", module_name="kraken", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join("types", "kraken", f"{genome}.kraken.tsv"), db_path=os.path.join(db_dir,"kraken2"), db_name="bacteria_v230502", threads=threads,
+			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir, aa=True, db_path=os.path.join(db_dir,"cardres","v250203"), db_name="cardres.dmnd", threads=threads, outtype="str"),
+		"kraken": Tool(name="kraken", assembly=unzipped_assembly, genome=genome,
+			db_path=os.path.join(db_dir,"kraken2"), db_name="bacteria_v230502", threads=threads,
 			docker_provider="staphb", docker_source="kraken2", docker_version="2.1.3", container_dir=container_dir),
-		"genomad": Tool(name="genomad", module_name="genomad", assembly=assembly, genome=genome,
-			output=os.path.join("types", "genomad", f"{genome}.genomad.tsv"), db_path=os.path.join(db_dir,"genomad","genomad_v1.7"), threads=threads,
+		"genomad": Tool(name="genomad", assembly=assembly, genome=genome,
+			db_path=os.path.join(db_dir,"genomad","genomad_v1.7"), threads=threads,
 			docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", container_dir=container_dir),
 	}
 	tools_different_databases = {
-		"busco": Tool(name="busco", module_name="busco", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join(type_dir, "busco", f"{genome}.busco.tsv"), db_path=os.path.join(db_dir, "busco"), db_name="*", threads=threads,
-			docker_provider="ezlabgva", docker_source="busco", docker_version="v5.8.2_cv1", container_dir = container_dir),
-		"mlst": Tool(name="mlst", module_name="mlst", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join(type_dir, "mlst", f"{genome}.mlst.tsv"), db_path=os.path.join(db_dir, "mlst", "mlst_db"), db_name="*",
-			docker_provider="mesti90", docker_source="mlst", docker_version="1.0", container_dir = container_dir),
-		"amrfinder": Tool(name="amrfinder", module_name="amrfinder", assembly=assembly, genome=genome,
-			output=os.path.join(type_dir, "amrfinder", f"{genome}.amrfinder.tsv"),
-			docker_provider="ncbi", docker_source="amr", docker_version="4.0.15-2024-12-18.1", container_dir = container_dir, db_name="*", threads=threads),
-		"virulencefinder": Tool(name="virulencefinder", module_name="virulencefinder", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join(type_dir, "virulencefinder", f"{genome}.virulencefinder.tsv"), db_name="*",
-			docker_provider="mesti90", docker_source="virulencefinder", docker_version="1.0", container_dir = container_dir),
+		"busco": Tool(name="busco", assembly=unzipped_assembly, genome=genome,
+			db_path=os.path.join(db_dir, "busco"), db_name="*", threads=threads,
+			docker_provider="ezlabgva", docker_source="busco", docker_version="v5.8.2_cv1", container_dir = container_dir, outtype="str"),
+		"mlst": Tool(name="mlst", assembly=unzipped_assembly, genome=genome,
+			db_path=os.path.join(db_dir, "mlst", "mlst_db"), db_name="*",
+			docker_provider="mesti90", docker_source="mlst", docker_version="1.0", container_dir = container_dir, outtype="str"),
+		"amrfinder": Tool(name="amrfinder", assembly=assembly, genome=genome,
+			docker_provider="ncbi", docker_source="amr", docker_version="4.0.15-2024-12-18.1", container_dir = container_dir, db_name="*", threads=threads, sort=True, add_toolname=True),
+		"virulencefinder": Tool(name="virulencefinder", assembly=unzipped_assembly, genome=genome,
+			db_name="*", docker_provider="mesti90", docker_source="virulencefinder", docker_version="1.0", container_dir = container_dir, outtype="str"),
 	}
 	if species == "stapha":
 		tools_different_databases["busco"].set_db_name("staphylococcus_odb12")
@@ -255,24 +257,22 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	species_tools = {
 	"stapha":
 		{
-		"spatyper": Tool(name="spatyper", module_name="spatyper", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join(type_dir, "spatyper", f"{genome}.spatyper.tsv"), db_path=os.path.join(db_dir, "spatyper", "spatyper_db_20250226"), 
-			docker_provider="mesti90", docker_source="spatyper", docker_version="1.0", container_dir = container_dir),
-		"sccmec": Tool(name="sccmec", module_name="sccmec", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join(type_dir, "sccmec", f"{genome}.sccmec.tsv"),
+		"spatyper": Tool(name="spatyper", assembly=unzipped_assembly, genome=genome,
+			db_path=os.path.join(db_dir, "spatyper", "spatyper_db_20250226"), 
+			docker_provider="mesti90", docker_source="spatyper", docker_version="1.0", container_dir = container_dir, outtype="str"),
+		"sccmec": Tool(name="sccmec", assembly=unzipped_assembly, genome=genome,
 			docker_provider="mesti90", docker_source="sccmec", docker_version="1.0", container_dir = container_dir),
 		},
 	"ecoli":
 		{
-		"serotypefinder": Tool(name="serotypefinder", module_name="serotypefinder", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join(type_dir, "serotypefinder", f"{genome}.serotypefinder.tsv"), db_path=os.path.join(db_dir, "serotypefinder", "serotypefinder_db"),
+		"serotypefinder": Tool(name="serotypefinder", assembly=unzipped_assembly, genome=genome,
+			db_path=os.path.join(db_dir, "serotypefinder", "serotypefinder_db"),
 			docker_provider="mesti90", docker_source="serotypefinder", docker_version="1.0", container_dir = container_dir),
 		"papG": Tool(name="papG", module_name="diamond_blastp", assembly=orf, genome=genome,
-			output=os.path.join("types", "papG", f"{genome}.papG.tsv"),
 			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
-			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads),
-		"ectyper": Tool(name="ectyper", module_name="ectyper", assembly=unzipped_assembly, genome=genome,
-			output=os.path.join(type_dir, "ectyper", f"{genome}.ectyper.tsv"), docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", container_dir = container_dir),
+			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads, outtype="str"),
+		"ectyper": Tool(name="ectyper", assembly=unzipped_assembly, genome=genome,
+			docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", container_dir = container_dir),
 		}
 	}
 	
@@ -577,10 +577,11 @@ def filter_table(typing_table: str, filtered_table: str):
 	if os.path.isfile(filtered_table):
 		msg(f"{filtered_table} is ready, skip filtering", onscreen=True)
 		return
+	msg(f"Filtering {typing_table}", onscreen=True, color=Color.YELLOW)
 	# Load the data
-	df_original = pd.read_csv(typing_table, sep="\t").fillna("")
-	df_original.loc[:, 'N Count/Genome Size'] = df_original['N Count'] / df_original['Genome Size']
-	df_original['mlst_1'] = df_original['mlst_1'].astype(str).str.replace(r'\D', '', regex=True)
+	df_original = pd.read_csv(typing_table, sep="\t", dtype=str).fillna("")
+	df_original.loc[:, 'N Count/Genome Size'] = df_original['N Count'].astype(float) / df_original['Genome Size'].astype(float)
+	df_original['mlst'] = df_original['mlst'].astype(str).str.replace(r'\D', '', regex=True)
 
 	# Define outlier removal rules
 	outlier_rules = [
@@ -599,21 +600,21 @@ def filter_table(typing_table: str, filtered_table: str):
 	# Apply filtering criteria after outlier removal
 	df_filtered = df_cleaned[
 		df_cleaned['mlst'].ne("") &  # Excludes empty and NA values
-		(df_cleaned['kraken2_taxid'] == 562) &
-		(df_cleaned['Average Coverage'] >= 25) &
-		(df_cleaned['busco'] >= 95)
+		(df_cleaned['kraken2_taxid'].astype(str) == "562") &
+		(df_cleaned['Average Coverage'].astype(float) >= 25) &
+		(df_cleaned['busco'].astype(float) >= 95)
 	]
 
 	# Save the filtered table
 	df_filtered.to_csv(filtered_table, index=False, sep="\t")
-	print(f"Filtered data saved to {filtered_table}")
+	msg(f"Filtered data saved to {filtered_table}", onscreen=True)
 	
 
 
 def create_prevalence_table(intable, outtable):
 	df = pd.read_csv(intable, sep="\t")
 	# Combine mlst_1, H-type, and O-type into a single column
-	df['combined_type'] = "ST" + df[['mlst_1', 'H-type', 'O-type']].astype(str).agg('_'.join, axis=1)
+	df['combined_type'] = "ST" + df[['mlst', 'H-type', 'O-type']].astype(str).agg('_'.join, axis=1)
 	
 	# Create prevalence table by counting occurrences
 	prevalence_table = df.pivot_table(index='country', columns='combined_type', aggfunc='size', fill_value=0)
@@ -674,60 +675,199 @@ def collect_typing_results(samples, num_workers=8, output_file=None):
 
 	msg(f"Ready with {outfile}")
 
+def merge_str_out(tool_output, tool_name, samples, outtable):
+	rows = [["Genome", tool_name]]
+	for sample in samples:
+		src = tool_output.replace("*",sample.genome)
+		if os.path.isfile(src) and os.path.getsize(src):
+			with open(src) as f:
+				out = f.read().strip()
+		else:
+			out = "NA"
+		rows.append([sample.genome, out])
+	with open(outtable, "w") as g:
+		wtr = csv.writer(g, delimiter="\t")
+		wtr.writerows(rows)
 
+def merge_tsv_out(tool_output, tool_name, samples, outtable, add_toolname=False, sort = False):
+	data_frames = []
+	all_columns = OrderedSet(["Genome"])
+	for sample in samples:
+		src = tool_output.replace("*",sample.genome)
+		if os.path.isfile(src) and os.path.getsize(src):
+			try:
+				df = pd.read_csv(src, sep = "\t")
+				all_columns.update(df.columns)
+			except Exception as e:
+				df = pd.DataFrame()
+		else:
+			df = pd.DataFrame()
+		df.insert(0, "Genome", sample.genome)
+		data_frames.append(df)
+	if not all_columns:
+		all_columns = ["Genome"]
 	
+	if sort:
+		all_columns = ["Genome"] + sorted(col for col in all_columns if col != "Genome")
+	
+	if data_frames:
+		final_df = pd.concat([df.reindex(columns=all_columns, fill_value="NA") for df in data_frames], ignore_index=True)
+		if add_toolname:
+			final_df.columns = ["Genome"] + [f"{tool_name}|{col}" for col in final_df.columns if col != "Genome"]
+		final_df.to_csv(outtable, sep="\t", index=False)
 
-def main(args=None):
-	#global semaphore
-	global debug
-	pargs = parse_args(args)
-	#if pargs.threads > 8:
-	#	pargs.threads = 8
-	debug = pargs.debug
-	setup_environment()
-	init_logging()
+def collect_results_for_tool(tool_name, tool_output, tool_outtype, sort = False, add_toolname = False, samples=None, outtable=None):
+	if outtable is None:
+		outtable = os.path.join("types",f"{tool_name}.tsv")
+	
+	if os.path.isfile(outtable):
+		msg(f"{tool_name}: skipping collection, {outtable} already exists", onscreen=True, color = Color.BLUE)
+		return
+	
+	msg(f"Collecting results for {tool_name}", onscreen=True, color=Color.YELLOW)
+	
+	if tool_outtype == "str":
+		merge_str_out(tool_output, tool_name, samples, outtable)
+	elif tool_outtype == "tsv":
+		merge_tsv_out(tool_output, tool_name, samples, outtable, add_toolname, sort)
+	
+	msg(f"{tool_name}: typing results are written to {outtable}", onscreen=True, color=Color.GREEN)
+
+def collect_results_for_all_tools(tools, samples, threads):
+	arg_list = [(tool.name, tool.output, tool.outtype, tool.sort, tool.add_toolname, samples,) for tool in tools]
+	if debug:
+		for args in arg_list:
+			collect_results_for_tool(*args)
+	else:
+		with mp.Pool(threads) as pool:
+			pool.starmap(collect_results_for_tool, arg_list)
+			
+
+def initialize_tools(pargs, validate = True):
 	tools, default_tools = set_tools(selected_tools=pargs.tools, species = pargs.species)
-	msg("Validating tools", onscreen=True, color=Color.YELLOW)
-	if not validate_tools(tools):
-		exit()
+	
+	if validate:
+		msg("Validating tools", onscreen=True, color=Color.YELLOW)
+		if not validate_tools(tools):
+			exit()
 	for tool in tools.values():
 		tool.set_module()
 	
+	return tools, default_tools
+
+def load_samples(pargs, default_tools):
 	if pargs.incidence and os.path.exists(pargs.incidence):
-		samples = []
-		all_samples = []
-		with open(pargs.incidence, "r", newline="") as f:
-			reader = csv.DictReader(f, delimiter="\t")
-			for row in reader:
-				genome = row["Genome"]
-				tools_to_run = [tool for tool, val in row.items() if tool != "Genome" and (val=="0" or val==0)]
-				sample = Sample(genome=genome)
-				sample.assembly = os.path.join("Assemblies", f"{genome}.fna.gz")
-				sample.tools_to_run = tools_to_run
-				all_samples.append(sample)
-	else:
-		all_samples = read_sample_table(pargs.samples, pargs.exclude_samples)
-		# Determine list of tools to check: use provided tools or default list
-		tool_list = pargs.tools if pargs.tools else default_tools
-		for sample in all_samples:
-			sample.tools_to_run = []
-			for tool in tool_list:
-				if not (os.path.exists(os.path.join("types",tool,f"{sample.genome}.{tool}.tsv")) or ((tool=="orf_predict") and  os.path.exists(os.path.join("proteins",f"{sample.genome}.faa")))):
-					sample.tools_to_run.append(tool)
-		
-	#complete_samples = [s for s in all_samples if not s.tools_to_run]
-	# Report how many samples still need processing and total missing tools
+		return read_incidence_file(pargs.incidence)
+	return determine_samples(pargs, default_tools)
+
+
+def read_incidence_file(incidence_file):
+	samples = []
+	with open(incidence_file, "r", newline="") as f:
+		reader = csv.DictReader(f, delimiter="\t")
+		for row in reader:
+			genome = row["Genome"]
+			tools_to_run = [tool for tool, val in row.items() if tool != "Genome" and (val == "0" or val == 0)]
+			sample = Sample(genome=genome)
+			sample.assembly = os.path.join("Assemblies", f"{genome}.fna.gz")
+			sample.tools_to_run = tools_to_run
+			samples.append(sample)
+	return samples
+
+def determine_samples(pargs, default_tools):
+	all_samples = read_sample_table(pargs.samples, pargs.exclude_samples)
+	tool_list = pargs.tools if pargs.tools else default_tools
+	for sample in all_samples:
+		sample.tools_to_run = []
+		for tool in tool_list:
+			tool_output_path = os.path.join("types", tool, f"{sample.genome}.{tool}.tsv")
+			if not (os.path.exists(tool_output_path) or (tool == "orf_predict" and os.path.exists(os.path.join("proteins", f"{sample.genome}.faa")))):
+				sample.tools_to_run.append(tool)
+	return all_samples
+
+def filter_pending_samples(all_samples):
 	pending_samples = [s for s in all_samples if s.tools_to_run]
 	total_tools = sum(len(s.tools_to_run) for s in pending_samples)
 	msg(f"{len(pending_samples)} samples will be analysed, and {total_tools} tools will be run in total.", onscreen=True, color=Color.MAGENTA)
+	return pending_samples
 
-	if not pargs.collect:
-		print_tools(tools)
-		install_databases(tools)
-		process_all_samples(pending_samples, pargs)
+def run_analysis(tools, pending_samples, pargs):
+	if pargs.collect:
+		return
+	print_tools(tools)
+	install_databases(tools)
+	process_all_samples(pending_samples, pargs)
+
+
+def merge_all_results(tools, outtable, samples=None):
+	if os.path.isfile(outtable):
+		msg(f"Skip merging, as {outtable} exists")
+		return
+	msg(f"Merging all typing results", onscreen=True, color = Color.YELLOW)
+	merged_df = None
+	for tool in tools:
+		result_path = os.path.join("types", f"{tool.name}.tsv")
+		if os.path.isfile(result_path):
+			df = pd.read_csv(result_path, sep="\t", dtype=str)
+			if merged_df is None:
+				merged_df = df
+			else:
+				merged_df = pd.merge(merged_df, df, on="Genome", how="outer")
 	
-	#!collect_typing_results(all_samples, pargs.threads, pargs.typing_table)
+	if merged_df is not None:
+		if samples is not None:
+			merged_df = merged_df[merged_df["Genome"].isin([sample.genome for sample in samples])]
+		merged_df.fillna("", inplace=True)
+		merged_df.to_csv(outtable, sep="\t", index=False)
+		msg(f"Merged results saved to {outtable}", onscreen=True, color=Color.GREEN)
+
+def merge_results(tools, all_samples, pargs):
+	tools_to_collect = [tool for tool in tools.values() if tool.outtype != "-"]
+	collect_results_for_all_tools(tools_to_collect, all_samples, pargs.threads)
+	merge_all_results(tools_to_collect, pargs.typing_table)
+
+
+def merge_metadata_to_typing_table(typing_results_name, metadata_tables_and_keys, outtable, key="BioSample"):
+	if os.path.isfile(outtable):
+		msg(f"{outtable} is ready, skip merging", onscreen=True, color=Color.BLUE)
+		return
+	msg(f"Reading {typing_results_name}", onscreen=True, color=Color.YELLOW)
+	typing_results = pd.read_csv(typing_results_name, sep="\t", dtype=str).fillna("")
+	for table, key in metadata_tables_and_keys:
+		msg(f"Merging {table} to result", onscreen=True, color=Color.GREEN)
+		additional_df = pd.read_csv(table, sep="\t", dtype=str).fillna("")
+		typing_results = typing_results.merge(additional_df, on=key, how="left").fillna("")
+	
+	if 'country' in typing_results.columns and 'UNRegion' not in typing_results.columns:
+		typing_results['UNRegion'] = typing_results['country'].apply(lambda x: coco.convert(x, to="UNRegion") if pd.notna(x) else "")
+	
+	if 'Isolation source' in typing_results.columns and 'papG' in typing_results.columns:
+		typing_results['UPEC'] = (typing_results['Isolation source'] == 'urine') & typing_results['papG'].str.contains('papgII', na=False)	
+	
+	typing_results.to_csv(outtable, sep="\t", index=False)
+	msg(f"Ready with {outtable}", onscreen=True, color=Color.CYAN)
+
+def main(args=None):
+	global debug
+	pargs = parse_args(args)
+	debug = pargs.debug
+	setup_environment()
+	init_logging()
+	
+	tools, default_tools = initialize_tools(pargs, validate = False)
+	all_samples = load_samples(pargs, default_tools)
+	
+	#!pending_samples = filter_pending_samples(all_samples)
+	#!run_analysis(tools, pending_samples, pargs)
+	merge_results(tools, all_samples, pargs)
+	
+	if pargs.species == "ecoli":
+		stat_table = "Statistics/merged_stats.tsv"
+		collect_results_for_tool("stats", "Statistics/*.stats.tsv", "tsv", all_samples, outtable=stat_table)
+		merge_metadata_to_typing_table(pargs.typing_table, [(stat_table,"Genome",),(pargs.sample_dates_locations,"BioSample",),(pargs.sample_sources_keywords,"BioSample")], pargs.typing_table_with_metadata)
+		filter_table(pargs.typing_table_with_metadata, pargs.filtered_table)
+		create_prevalence_table(pargs.filtered_table, pargs.prevalence_table)
+
 
 if __name__ == "__main__":
 	main()
-	
