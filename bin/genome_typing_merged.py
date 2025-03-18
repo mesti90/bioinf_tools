@@ -60,8 +60,8 @@ def parse_args(args=None):
 	#parser.add_argument("-kraken_threads",help="Maximum number of kraken instances", type=int, default=8)
 	parser.add_argument("-t","--tools", help="Comma-separated list of tools to use", type=lambda x: x.split(','), default=None)
 	parser.add_argument("-debug", help="Debug", action="store_true")
-	parser.add_argument("-collect", help="Only collect available results",action='store_true')
-	parser.add_argument("-typing_table",help="Typing table",default="results/typing_results.tsv")
+	parser.add_argument("-c","--collect", help="Only collect available results",action='store_true')
+	parser.add_argument("-o","--typing_table",help="Typing table",default="results/typing_results.tsv")
 	parser.add_argument("-typing_table_with_metadata",help="Typing table",default="results/typing_results.metadata.tsv")
 	parser.add_argument("-filtered_table",help="Filtered table",default="results/typing_results_filtered.tsv")
 	parser.add_argument("-prevalence_table",help="Filtered table",default="results/typing_results_filtered_prevalence.tsv")
@@ -187,6 +187,10 @@ def read_sample_table(filepath, exclude_file=None, sep="\t"):
 	df = pd.read_csv(filepath, sep=sep, comment="#")
 	# Normalize column names: lowercase and replace spaces with underscores
 	df.columns = df.columns.str.lower().str.replace(" ", "_")
+	if "genome" not in df.columns or "assembly" not in df.columns:
+		msg(f"Error: {filepath} should contain a Genome and an Assembly column. Please edit accordingly.",color=Color.RED)
+		return False
+		
 	if exclude_file and os.path.isfile(exclude_file):
 		with open(exclude_file) as f:
 			exclude_samples = set(line.strip().split()[0] for line in f if line.strip())
@@ -195,9 +199,10 @@ def read_sample_table(filepath, exclude_file=None, sep="\t"):
 	
 	seen_samples = set()
 	samples = []
-	
+
+		
 	for row in df.to_dict(orient="records"):
-		sample_name = row.get("genome")  # Adjust the key if the column name is different
+		sample_name = row.get('genome')  # Adjust the key if the column name is different
 		if sample_name and sample_name not in exclude_samples and sample_name not in seen_samples:
 			samples.append(Sample(**row))
 			seen_samples.add(sample_name)
@@ -262,6 +267,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 			docker_provider="mesti90", docker_source="spatyper", docker_version="1.0", container_dir = container_dir, outtype="str"),
 		"sccmec": Tool(name="sccmec", assembly=unzipped_assembly, genome=genome,
 			docker_provider="mesti90", docker_source="sccmec", docker_version="1.0", container_dir = container_dir),
+		"cap": Tool(name="cap", assembly=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir, aa=True, db_path=os.path.join(db_dir,"S_aureus_genes","cap_genes"), db_name="cap_genes.dmnd", threads=threads),
 		},
 	"ecoli":
 		{
@@ -296,9 +302,10 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 def install_databases(tools):
 	msg("Checking databases", onscreen=True, color=Color.YELLOW)
 	for key,tool in tools.items():
-		module = tool.module
-		importlib.reload(module)
+		module_name = tool.module_name
+		import_module(module_name)
 		required_args = ["db_path", "db_name","container"]  # List of attributes to check
+		module = globals().get(module_name)
 		if hasattr(module, "install_database"):
 			kwargs = {arg: getattr(tool, arg) for arg in required_args if hasattr(tool, arg)}
 			print(f"Checking/installing database for {module.module_name}")
@@ -307,6 +314,7 @@ def install_databases(tools):
 def read_sample_results(sample):
 	"""Reads typing results for a single sample and returns its structured data."""
 	_, tools = set_tools(sample)
+	
 	genome_stats = {"Assembly":sample.genome}
 	
 	# Read the basic statistics
@@ -716,14 +724,13 @@ def merge_tsv_out(tool_output, tool_name, samples, outtable, add_toolname=False,
 			final_df.columns = ["Genome"] + [f"{tool_name}|{col}" for col in final_df.columns if col != "Genome"]
 		final_df.to_csv(outtable, sep="\t", index=False)
 
-def collect_results_for_tool(tool_name, tool_output, tool_outtype, sort = False, add_toolname = False, samples=None, outtable=None):
+def collect_results_for_tool(tool_name, tool_output, tool_outtype, force = False, sort = False, add_toolname = False, samples=None, outtable=None,):
 	if outtable is None:
 		outtable = os.path.join("types",f"{tool_name}.tsv")
 	
-	if os.path.isfile(outtable):
+	if not force and os.path.isfile(outtable):
 		msg(f"{tool_name}: skipping collection, {outtable} already exists", onscreen=True, color = Color.BLUE)
 		return
-	
 	msg(f"Collecting results for {tool_name}", onscreen=True, color=Color.YELLOW)
 	
 	if tool_outtype == "str":
@@ -733,8 +740,8 @@ def collect_results_for_tool(tool_name, tool_output, tool_outtype, sort = False,
 	
 	msg(f"{tool_name}: typing results are written to {outtable}", onscreen=True, color=Color.GREEN)
 
-def collect_results_for_all_tools(tools, samples, threads):
-	arg_list = [(tool.name, tool.output, tool.outtype, tool.sort, tool.add_toolname, samples,) for tool in tools]
+def collect_results_for_all_tools(tools, samples, threads, force):
+	arg_list = [(tool.name, tool.output, tool.outtype, force, tool.sort, tool.add_toolname, samples,) for tool in tools]
 	if debug:
 		for args in arg_list:
 			collect_results_for_tool(*args)
@@ -776,6 +783,8 @@ def read_incidence_file(incidence_file):
 
 def determine_samples(pargs, default_tools):
 	all_samples = read_sample_table(pargs.samples, pargs.exclude_samples)
+	if not all_samples:
+		return False
 	tool_list = pargs.tools if pargs.tools else default_tools
 	for sample in all_samples:
 		sample.tools_to_run = []
@@ -799,8 +808,8 @@ def run_analysis(tools, pending_samples, pargs):
 	process_all_samples(pending_samples, pargs)
 
 
-def merge_all_results(tools, outtable, samples=None):
-	if os.path.isfile(outtable):
+def merge_all_results(tools, outtable, samples=None, force=False):
+	if not force and os.path.isfile(outtable):
 		msg(f"Skip merging, as {outtable} exists")
 		return
 	msg(f"Merging all typing results", onscreen=True, color = Color.YELLOW)
@@ -823,8 +832,8 @@ def merge_all_results(tools, outtable, samples=None):
 
 def merge_results(tools, all_samples, pargs):
 	tools_to_collect = [tool for tool in tools.values() if tool.outtype != "-"]
-	collect_results_for_all_tools(tools_to_collect, all_samples, pargs.threads)
-	merge_all_results(tools_to_collect, pargs.typing_table)
+	collect_results_for_all_tools(tools_to_collect, all_samples, pargs.threads, pargs.force)
+	merge_all_results(tools_to_collect, pargs.typing_table, force=pargs.force)
 
 
 def merge_metadata_to_typing_table(typing_results_name, metadata_tables_and_keys, outtable, key="BioSample"):
@@ -856,9 +865,12 @@ def main(args=None):
 	
 	tools, default_tools = initialize_tools(pargs, validate = False)
 	all_samples = load_samples(pargs, default_tools)
+	if not all_samples:
+		return
 	
-	#!pending_samples = filter_pending_samples(all_samples)
-	#!run_analysis(tools, pending_samples, pargs)
+	
+	pending_samples = filter_pending_samples(all_samples)
+	run_analysis(tools, pending_samples, pargs)
 	merge_results(tools, all_samples, pargs)
 	
 	if pargs.species == "ecoli":
