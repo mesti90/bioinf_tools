@@ -59,11 +59,6 @@ def parse_raw_sccmecfinder(raw, outfile):
 	with open(outfile, "w") as g:
 		g.write(f"{output_data}\n")
 
-def read_output(outfile):
-	"""Reads output file content"""
-	key = outfile.split(".")[-2]
-	return {key: get_file_content(outfile)}
-
 def check_install(container):
 	return check_install_general("sccmecfinder", "-h", container=container)
 

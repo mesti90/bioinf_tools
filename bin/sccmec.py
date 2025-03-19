@@ -4,8 +4,6 @@ import argparse
 import pandas as pd
 from pathlib import Path
 
-module_name = "sccmec"
-
 def parse_args(args=None):
 	"""Parse command-line arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -51,8 +49,6 @@ def parse_raw_sccmec(raw_file, outfile):
 	# Save final processed output
 	df.to_csv(outfile, sep='\t', index=False)
 
-def read_output(outfile):
-	return read_oneliner_table(outfile)
 
 def main(args=None):
 	"""Main execution function"""
@@ -66,7 +62,7 @@ def main(args=None):
 
 	# Skip processing if output already exists
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping {module_name}")
+		msg(f"{outfile} exists, skipping {__name__}")
 		return
 
 	create_paths(tmpdir, Path(outfile).parent)

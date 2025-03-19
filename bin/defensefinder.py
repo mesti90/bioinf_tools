@@ -59,10 +59,6 @@ def process_defensefinder_raw(raw, outfile):
 	except Exception as e:
 		msg(f"Error processing DefenseFinder file {raw_file}: {e}", log_level=logging.ERROR)
 
-def read_output(outfile):
-	"""Reads DefenseFinder output and returns the extracted data."""
-	return read_oneliner_table(outfile)
-
 def install_database(db_path, db_name=None, container=None):
 	if os.path.isdir(db_path):
 		msg(f"DefenseFinder database is already installed here: {db_path}")

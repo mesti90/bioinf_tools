@@ -5,8 +5,6 @@ import shutil
 import argparse
 from pathlib import Path
 
-module_name = "mlst"
-
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -54,9 +52,6 @@ def parse_raw_mlst(mlst_result_txt, output):
 	with open(output, "w") as g:
 		g.write(st)
 
-def read_output(outfile):
-	key = outfile.split(".")[-2]
-	return {key: get_file_content(outfile)}
 
 def check_install(container):
 	return check_install_general("mlst", "-h", container=container)
@@ -75,7 +70,7 @@ def main(args=None):
 
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping {module_name}")
+		msg(f"{outfile} exists, skipping {__name__}")
 		return
 	
 	create_paths(tmpdir, Path(outfile).parent)

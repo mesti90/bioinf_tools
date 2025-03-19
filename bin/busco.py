@@ -80,10 +80,6 @@ def parse_busco(busco_raw, outfile): #TODO
 		msg(f"Error parsing BUSCO file {busco_raw}: {e}", log_level=logging.ERROR)
 
 
-def read_output(outfile):
-	"""Reads BUSCO output file and returns the completeness score as a dictionary."""
-	return {"busco": get_file_content(outfile)}
-
 def check_install(container):
 	"""Checks if BUSCO is installed inside the container."""
 	return check_install_general("busco", "-v", container=container)

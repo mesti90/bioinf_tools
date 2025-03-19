@@ -74,13 +74,6 @@ def parse_raw(raw_out, outfile):
 	msg(f"Ready with {outfile}")
 
 
-def read_output(outfile, dbname):
-	"""Reads the DIAMOND blastp output."""
-	if not os.path.isfile(outfile):
-		msg(f"Warning: Output file {outfile} not found.", log_level=logging.WARNING)
-		return {}
-	return {dbname:get_file_content(outfile)}
-
 def check_install(container):
 	"""Checks if DIAMOND is installed inside the container."""
 	return check_install_general("diamond", "help", container=container)

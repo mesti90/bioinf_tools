@@ -4,8 +4,6 @@ import shutil
 import argparse
 from pathlib import Path
 
-module_name = "genomad"
-
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -58,13 +56,6 @@ def process_genomad_result(plasmid_file, virus_file, outfile):
 
 	except Exception as e:
 		msg(f"Error processing Genomad results: {e}", log_level=logging.ERROR)
-		
-def read_output(outfile):
-	"""Reads Genomad output and returns extracted data."""
-	if not os.path.isfile(outfile):
-		msg(f"Warning: Output file {outfile} not found.", log_level=logging.WARNING)
-		return {"genomad": "NA"}
-	return read_oneliner_table(outfile)
 
 def check_install(container):
 	"""Checks if Genomad is installed inside the container."""
@@ -84,7 +75,7 @@ def main(args=None):
 	
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping {module_name}")
+		msg(f"{outfile} exists, skipping {__name__}")
 		return
 	
 	create_paths(tempdir, Path(outfile).parent)

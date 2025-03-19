@@ -4,8 +4,6 @@ import shutil
 import argparse
 from pathlib import Path
 
-module_name = "serotypefinder"
-
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -57,9 +55,6 @@ def parse_result(rawfile, outfile):
 		wtr.writerow(["|".join(types["H"]), "|".join(types["O"])])
 
 
-def read_output(outfile):
-	return read_oneliner_table(outfile)
-
 def check_install(container):
 	return check_install_general("serotypefinder.py", "-h", container=container, singularity_cmd="run")
 
@@ -73,7 +68,7 @@ def main(args=None):
 	raw_out = os.path.join(tempdir, "results_tab.tsv")
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping {module_name}")
+		msg(f"{outfile} exists, skipping {__name__}")
 		return
 
 	

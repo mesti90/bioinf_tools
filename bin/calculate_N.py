@@ -34,10 +34,6 @@ def run_analysis(fa, N, output):
 		g.write(f"{res}\n")
 	msg(f"Ready with {output}")
 
-def read_output(output):
-	key = output.split(".")[-2]
-	return {key: get_file_content(output)}
-
 
 def main(args=None):
 	pargs = parse_args(args)

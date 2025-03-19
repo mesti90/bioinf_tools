@@ -5,8 +5,6 @@ import shutil
 import argparse
 from pathlib import Path
 
-module_name = "kraken"
-
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -66,8 +64,6 @@ def process_kraken_report(genome, kraken_report, kraken_out):
 		wtr.writerow(outrow)
 	msg(f"Ready with {kraken_out}")
 
-def read_output(outfile):
-	return read_oneliner_table(outfile)
 
 def check_install(container):
 	return check_install_general("kraken2","--version", container=container)
@@ -89,7 +85,7 @@ def main(args=None):
 		
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping kraken")
+		msg(f"{outfile} exists, skipping {__name__}")
 		return
 	
 	create_paths(pargs.tmp, Path(outfile).parent)

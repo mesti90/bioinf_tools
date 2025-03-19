@@ -267,6 +267,54 @@ def filter_args(parser, args):
 				skip_next = True  # Skip next iteration since we added value
 	return filtered_args
 
+
+class BaseAnalysis:
+	"""Base class for analysis scripts to avoid redundancy and enforce a structured approach."""
+
+	def __init__(self, module_name):
+		self.module_name = module_name
+		self.pargs = None
+
+	def parse_args(self, args=None):
+		"""Common argument parser for all analysis scripts."""
+		parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+		parser.add_argument("-assembly", help="Assembly file (FASTA format required)", required=True)
+		parser.add_argument("-genome", help="Genome name (default: derived from assembly filename)")
+		parser.add_argument("-output", help=f"Output file (default: results/{self.module_name}/<genome>.{self.module_name}.tsv)")
+		parser.add_argument("-tmp", help=f"Temporary directory (default: temp/{self.module_name}/<genome>)")
+		self.add_custom_arguments(parser)
+		args = filter_args(parser, args)
+		parsed_args = parser.parse_args(args)
+
+		# Set default values based on the module name
+		genome = parsed_args.genome if parsed_args.genome else get_basename(parsed_args.assembly)
+		parsed_args.output = parsed_args.output or f"results/{self.module_name}/{genome}.{self.module_name}.tsv"
+		parsed_args.tmp = parsed_args.tmp or f"temp/{self.module_name}/{genome}"
+
+		return parsed_args
+
+	def add_custom_arguments(self, parser):
+		"""Child classes can extend this method to add custom parameters."""
+		pass
+
+	def run_analysis(self):
+		"""Runs the specific analysis (must be implemented in child classes)."""
+		raise NotImplementedError("Child class must implement `run_analysis` method.")
+
+	def main(self, args=None):
+		"""Main function to manage execution flow."""
+		self.pargs = self.parse_args(args)
+
+		# Ensure required directories exist
+		create_paths(Path(self.pargs.output).parent, self.pargs.tmp)
+
+		# Skip if output already exists
+		if os.path.isfile(self.pargs.output):
+			msg(f"{self.pargs.output} exists, skipping {self.module_name}")
+			return
+
+		self.run_analysis()
+
 if __name__ == "__main__":
 	init_logging()
 	msg("Basic functions script initialized", onscreen=True)

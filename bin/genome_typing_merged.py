@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-#TODO: limit singularity memory usage sensibly
+#TODO: refactor modules using ChatGPT
 
 from pathlib import Path
 import sys
@@ -54,20 +54,15 @@ def parse_args(args=None):
 	parser.add_argument("-n","--threads", help="Number of threads, if you run kraken, maximum: 8 (to avoid KRAKEN memory overhead)", type=int, default=8)
 	parser.add_argument("-s","--samples", help="List of samples", default="samples.tsv")
 	parser.add_argument("--species", choices=["ecoli","stapha"], required=True,  help="Specify the species: ecoli or stapha")
-	parser.add_argument("-sample_dates_locations", help="File containing biosamples, collection dates, countries and cities", default="Metadata/biosamples.dates.locations.tsv")
 	parser.add_argument("-exclude_samples", help="List of samples to exclude")
 	parser.add_argument("-threads_per_sample", help="Threads allowed for one sample. Note that threads_per_sample * threads is maximum 48", type=int, default=4)
 	#parser.add_argument("-kraken_threads",help="Maximum number of kraken instances", type=int, default=8)
 	parser.add_argument("-t","--tools", help="Comma-separated list of tools to use", type=lambda x: x.split(','), default=None)
 	parser.add_argument("-debug", help="Debug", action="store_true")
 	parser.add_argument("-c","--collect", help="Only collect available results",action='store_true')
-	parser.add_argument("-o","--typing_table",help="Typing table",default="results/typing_results.tsv")
-	parser.add_argument("-typing_table_with_metadata",help="Typing table",default="results/typing_results.metadata.tsv")
-	parser.add_argument("-filtered_table",help="Filtered table",default="results/typing_results_filtered.tsv")
-	parser.add_argument("-prevalence_table",help="Filtered table",default="results/typing_results_filtered_prevalence.tsv")
+	parser.add_argument("-p","--prefix", help="Prefix for output files", default="samples")
 	parser.add_argument("-incidence", help="Optional incidence matrix file (incidence_matrix.tsv)", default="")
 	parser.add_argument("-f","--force",help="Force overwriting typing table",action='store_true')
-	parser.add_argument("-sample_sources_keywords", help="File containing biosamples, collection dates, countries and cities", default="Metadata/urinary.selected_biosamples.sources_and_keywords.20250307.tsv")
 	return parser.parse_args(args)
 
 def setup_environment():
@@ -170,18 +165,6 @@ class Tool:
 			self.ready = True
 			msg(f"\033[92m{self.name} is ready\033[0m")
 	
-	def read_result(self):
-		"""Attempts to read the result from the tool's module.
-		   Returns None if the module is missing or does not have a `read_output` function.
-		"""
-		if hasattr(self, "module_name"):
-			self.module = globals().get(self.module_name)  # Avoid KeyError with .get()
-			
-			if self.module and hasattr(self.module, "read_output"):  # Ensure module exists & has read_output
-				return self.module.read_output(self.output)  # Execute read_output
-			
-		return None  # Explicitly return None when read_output is missing
-	
 def read_sample_table(filepath, exclude_file=None, sep="\t"):
 	msg(f"Reading samples from {filepath}", onscreen=True, color=Color.YELLOW)
 	df = pd.read_csv(filepath, sep=sep, comment="#")
@@ -215,7 +198,6 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	assembly = sample.assembly if sample else ""
 	unzipped_assembly = sample.unzipped_assembly if sample else ""
 	orf = sample.orf if sample else ""
-	type_dir = "types"
 	container_dir = "/node10_R10/vasarhelyib/containers"
 	db_dir = "/node8_R10/kintses_lab/databases"
 	
@@ -223,7 +205,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	common_tools = {
 		"calculate_N95": Tool(name="calculate_N95", module_name="calculate_N", assembly=assembly, genome=genome, N=95, outtype="str"),
 		"calculate_N50": Tool(name="calculate_N50", module_name="calculate_N", assembly=assembly, genome=genome, N=50, outtype="str"),
-		"gc_content": Tool(name="gc_content", assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4", container_dir=container_dir, outtype="str"),
+		"genomic_stats": Tool(name="genomic_stats", assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4", container_dir=container_dir),
 		"defensefinder": Tool(name="defensefinder", assembly=unzipped_assembly, genome=genome, threads=threads, db_path=os.path.join(db_dir, "defensefinder"),
 			docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", container_dir=container_dir),
 		"orf_predict": Tool(name="orf_predict", assembly=unzipped_assembly, genome=genome, output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", container_dir=container_dir, outtype="-"),
@@ -308,34 +290,8 @@ def install_databases(tools):
 		module = globals().get(module_name)
 		if hasattr(module, "install_database"):
 			kwargs = {arg: getattr(tool, arg) for arg in required_args if hasattr(tool, arg)}
-			print(f"Checking/installing database for {module.module_name}")
+			print(f"Checking/installing database for {module.__name__}")
 			module.install_database(**kwargs)
-
-def read_sample_results(sample):
-	"""Reads typing results for a single sample and returns its structured data."""
-	_, tools = set_tools(sample)
-	
-	genome_stats = {"Assembly":sample.genome}
-	
-	# Read the basic statistics
-	stats_file = f"Statistics/{sample.genome}.stats.tsv"
-	if os.path.exists(stats_file):
-		stats_data = read_oneliner_table(stats_file)
-		genome_stats.update(stats_data)
-	else:
-		stats_data = {}  # Empty if file not found
-
-	# Track column headers dynamically per tool
-	header_entries = OrderedDict({"stats": list(stats_data.keys())})
-
-	for tool_name, tool in tools.items():
-		tool_data = tool.read_result()  # Read the result
-		if tool_data is not None:
-			header_entries[tool.name] = list(tool_data.keys())  # Store column order for the tool
-			genome_stats.update(tool_data)  # Add tool data to genome_stats
-
-	return sample.genome, genome_stats, header_entries
-
 
 
 def write_typing_results(results_dict, sample_dates_locations, outfile):
@@ -395,36 +351,13 @@ def write_typing_results(results_dict, sample_dates_locations, outfile):
 	msg(f"Ready with {outfile}")
 		
 
-def process_typing_results_for_all_samples(samples, dates_and_locations=None, selected_tools=None, num_workers=8, output_file=None, force=False):
-	"""Parallelized processing of samples."""
-	if not force and os.path.isfile(output_file):
-		msg(f"{output_file} is ready, skip reading typing results", onscreen=True)
-		return
-	msg(f"Collecting results for {len(samples)} samples", onscreen=True, color=Color.YELLOW)
-	
-	mkdir_force(os.path.dirname(output_file))
-	
-	# Use a Manager dict to store results safely across processes
-	manager = mp.Manager()
-	results_dict = manager.dict()
-
-	with ProcessPoolExecutor(max_workers=num_workers) as executor:
-		futures = {executor.submit(read_sample_results, sample, selected_tools): sample.genome for sample in samples}
-
-		for future in futures:
-			genome, sample_stats, headers = future.result()
-			results_dict[genome] = (sample_stats, headers)
-
-	# Writing results after parallel processing
-	msg(f"Writing results to {output_file}",onscreen=True, color=Color.MAGENTA)
-	write_typing_results(results_dict, dates_and_locations, output_file)
 
 def wait_for_memory():
 	while psutil.virtual_memory().percent > 80:  # Wait if RAM usage >80%
 		log_memory("Waiting for memory to free up")
 		time.sleep(2)  # Wait 2 seconds and recheck
 	
-def process_sample(sample, threads = 1, selected_tools=None,species=None):
+def process_sample(sample, threads = 1, selected_tools=None,species=None, typedir="types"):
 	tools, _ = set_tools(sample=sample,selected_tools=selected_tools, species=species)
 	if not len(tools):
 		return
@@ -514,7 +447,7 @@ def worker(queue):
 		process_sample(*args)
 		log_memory("After processing")
 
-def process_all_samples(samples, pargs):
+def process_all_samples(samples, pargs, typedir):
 	total_samples = len(samples)
 	if (concurrence := min(total_samples, pargs.threads)) * pargs.threads_per_sample  > 48:
 		pargs.threads_per_sample = max(1, 48 // concurrence)
@@ -523,7 +456,7 @@ def process_all_samples(samples, pargs):
 	
 	msg(f"Processing {total_samples} sample(s) with {pargs.threads} thread(s), using {pargs.threads_per_sample} thread(s) per sample", onscreen=True, color=Color.YELLOW)
 	
-	run_args = [(sample, pargs.threads_per_sample, pargs.tools, pargs.species) for sample in samples]
+	run_args = [(sample, pargs.threads_per_sample, pargs.tools, pargs.species, typedir) for sample in samples]
 	
 	if debug or pargs.threads == 1:
 		for arg in run_args:
@@ -563,7 +496,7 @@ def drop_outliers(data, column_method_pairs):
 
 	for column, method in column_method_pairs:
 		# Ensure numeric dtype
-		data[column] = pd.to_numeric(data[column], errors='coerce')
+		data.loc[:, column] = pd.to_numeric(data[column], errors='coerce')
 		
 		
 		Q1 = data[column].quantile(0.25)
@@ -581,107 +514,129 @@ def drop_outliers(data, column_method_pairs):
 	common_indices = sorted(set.intersection(*map(set, valid_indices.values())))
 	return data.loc[common_indices]
 
-def filter_table(typing_table: str, filtered_table: str):
+def filter_table(typing_table, filtered_table, species):
 	if os.path.isfile(filtered_table):
 		msg(f"{filtered_table} is ready, skip filtering", onscreen=True)
-		return
+
 	msg(f"Filtering {typing_table}", onscreen=True, color=Color.YELLOW)
+
 	# Load the data
 	df_original = pd.read_csv(typing_table, sep="\t", dtype=str).fillna("")
-	df_original.loc[:, 'N Count/Genome Size'] = df_original['N Count'].astype(float) / df_original['Genome Size'].astype(float)
+
+	# Extract and keep SPA genomes before applying any filters (only for stapha)
+	df_spa_keep = pd.DataFrame()  # Default empty DataFrame
+	if species == "stapha":
+		df_spa_keep = df_original[df_original["Genome"].astype(str).str.startswith("SPA")].copy()
+		df_original = df_original[~df_original["Genome"].astype(str).str.startswith("SPA")]
+
+	# Compute derived columns
+	df_original.loc[:, 'N_count/genome_size'] = df_original['N_count'].astype(float) / df_original['genome_size'].astype(float)
 	df_original['mlst'] = df_original['mlst'].astype(str).str.replace(r'\D', '', regex=True)
+	df_original["kraken2_taxid_freq"] = pd.to_numeric(df_original["kraken2_taxid_freq"], errors="coerce")
+	df_original["busco"] = pd.to_numeric(df_original["busco"], errors="coerce")
+	df_original["genome_size"] = pd.to_numeric(df_original["genome_size"], errors="coerce")
 
 	# Define outlier removal rules
 	outlier_rules = [
 		('kraken2_taxid_freq', 'high'),
-		('N Count/Genome Size', 'low'),
-		('Contig Number', 'low'),
-		('Genome Size', 'high'),
+		('N_count/genome_size', 'low'),
+		('contig_number', 'low'),
+		('genome_size', 'high'),
 		('calculate_N95', 'high'),
 		('calculate_N50', 'high'),
 		('gc_content', 'middle')
 	]
 
-	# Apply outlier filtering **independently for each column**
+	# Step 1: Apply outlier removal
 	df_cleaned = drop_outliers(df_original, outlier_rules)
 
-	# Apply filtering criteria after outlier removal
-	df_filtered = df_cleaned[
-		df_cleaned['mlst'].ne("") &  # Excludes empty and NA values
-		(df_cleaned['kraken2_taxid'].astype(str) == "562") &
-		(df_cleaned['Average Coverage'].astype(float) >= 25) &
-		(df_cleaned['busco'].astype(float) >= 95)
-	]
+	# Determine kraken_taxid based on species
+	kraken_taxid = "562" if species == "ecoli" else "1280" if species == "stapha" else ""
+
+	# Step 2: Apply filtering criteria after outlier removal
+	rules = (
+		(df_cleaned['mlst'].ne("")) &  # Exclude empty and NA values
+		(df_cleaned['kraken2_taxid'].astype(str) == kraken_taxid) &  # Ensure correct taxonomy
+		(df_cleaned['busco'].astype(float) >= 95)  # Minimum BUSCO completeness
+	)
+
+	# Add the coverage condition only for "ecoli"
+	if species == "ecoli":
+		rules &= df_cleaned['Average Coverage'].astype(float) >= 25  # Minimum coverage threshold
+
+	df_filtered = df_cleaned[rules].copy()
+
+	# Shuffle rows to avoid bias in selection
+	df_filtered = df_filtered.sample(frac=1, random_state=42).reset_index(drop=True).fillna("")
+
+	# Assign _priority and _keep flags
+	df_filtered["_priority"] = 0
+	df_filtered["_keep"] = 0
+
+	if species == "ecoli":
+		df_filtered.loc[
+			(df_filtered["H-type"].ne("")) & (df_filtered["O-type"].ne("")) &
+			(~df_filtered["H-type"].str.contains(r'\|', na=False)) & 
+			(~df_filtered["O-type"].str.contains(r'\|', na=False)), 
+			"_priority"
+		] = 1
+
+	# Step 4: Sort by keep, priority, kraken2_taxid_freq, busco, genome_size
+	df_sorted = df_filtered.sort_values(
+		by=["_keep", "_priority", "kraken2_taxid_freq", "busco", "genome_size"],
+		ascending=[False, False, False, False, False]
+	)
+
+	# Step 5: Apply custom duplicate filtering
+	df_keep = df_sorted[df_sorted["_keep"] == 1]  # Always keep these rows
+	df_remaining = df_sorted[df_sorted["_keep"] != 1].drop_duplicates(subset=["BioSample"], keep="first")
+
+	# Merge back SPA genomes with the filtered dataset
+	df_final = pd.concat([df_spa_keep, df_keep, df_remaining]).drop(columns=["_priority", "_keep"], errors="ignore")
 
 	# Save the filtered table
-	df_filtered.to_csv(filtered_table, index=False, sep="\t")
+	df_final.to_csv(filtered_table, index=False, sep="\t")
 	msg(f"Filtered data saved to {filtered_table}", onscreen=True)
-	
 
 
-def create_prevalence_table(intable, outtable):
+
+
+def create_prevalence_table(intable, outtable, frequent_types, species):
 	df = pd.read_csv(intable, sep="\t")
-	# Combine mlst_1, H-type, and O-type into a single column
-	df['combined_type'] = "ST" + df[['mlst', 'H-type', 'O-type']].astype(str).agg('_'.join, axis=1)
-	
+
+	# Define species-specific combined type
+	if species == "ecoli":
+		df['combined_type'] = "ST" + df[['mlst', 'H-type', 'O-type']].astype(str).agg('_'.join, axis=1)
+	elif species == "stapha":
+		df['combined_type'] = "ST" + df[['mlst', 'Capsule type']].astype(str).agg('_'.join, axis=1)
+	else:
+		raise ValueError("Invalid species. Use 'ecoli' or 'stapha'.")
+
 	# Create prevalence table by counting occurrences
 	prevalence_table = df.pivot_table(index='country', columns='combined_type', aggfunc='size', fill_value=0)
 	prevalence_table["Total"] = prevalence_table.sum(axis=1)
 	prevalence_table.loc["Total"] = prevalence_table.sum()
+
+	# Save full prevalence table
 	prevalence_table.to_csv(outtable, sep="\t")
 	msg(f"Ready with {outtable}", onscreen=True, color=Color.CYAN)
 
+	# Extract frequent types (at least 10 occurrences)
+	frequent_types_df = prevalence_table.loc["Total"].drop("Total", errors="ignore").reset_index()
+	frequent_types_df = frequent_types_df.rename(columns={"index": "combined_type", "Total": "count"})
 
-def collect_typing_results(samples, num_workers=8, output_file=None):
-	"""Parallelized processing of samples."""
-	if os.path.isfile(output_file):
-		msg(f"{output_file} is ready, skip reading typing results", onscreen=True)
-		return
-	msg(f"Collecting results for {len(samples)} samples", onscreen=True, color=Color.YELLOW)
-	
-	mkdir_force(os.path.dirname(output_file))
-	
-	
-	# Use a Manager dict to store results safely across processes
-	manager = mp.Manager()
-	results_dict = manager.dict()
+	# Apply filtering conditions
+	frequent_types_df = frequent_types_df[
+		(frequent_types_df["count"] >= 10) &  # Keep only types occurring at least 10 times
+		(~frequent_types_df["combined_type"].str.contains(r'\|', na=False)) &  # Remove rows with "|"
+		(~frequent_types_df["combined_type"].str.contains("nan", na=False))  # Remove rows with "nan"
+	].sort_values(by="count", ascending=False)
 
-	with ProcessPoolExecutor(max_workers=num_workers) as executor:
-		futures = {executor.submit(read_sample_results, sample): sample.genome for sample in samples}
+	# Save frequent types table
+	frequent_types_df.to_csv(frequent_types, sep="\t", index=False)
+	msg(f"Ready with {frequent_types}", onscreen=True, color=Color.CYAN)
 
-		for future in futures:
-			genome, sample_stats, headers = future.result()
-			results_dict[genome] = (sample_stats, headers)
 
-	# Writing results after parallel processing
-	msg(f"Writing results to {output_file}",onscreen=True, color=Color.MAGENTA)
-	all_headers = OrderedDict({"Assembly": []})  # Ensure "Assembly" is always first
-	for _, headers in results_dict.values():  # Extract header_entries from results
-		for tool, columns in headers.items():
-			if tool not in all_headers:
-				all_headers[tool] = columns  # Keep tool-specific columns together
-
-	# Generate final column order
-	
-	typing_cols = []
-	for tool, columns in all_headers.items():
-		typing_cols.extend(columns)  # Append tool-specific columns
-
-	final_header = ["Assembly"]  + typing_cols
-	
-	# Write results to file
-	with open(outfile, "w", newline="") as g:
-		writer = csv.DictWriter(g, delimiter="\t", fieldnames=final_header, extrasaction="ignore")
-		writer.writeheader()
-
-		for genome, (sample_data, _) in results_dict.items():
-			# Replace any nan (from empty tool outputs) with "NA"
-			for field in final_header:
-				if field not in sample_data or sample_data[field] is None or str(sample_data[field]) == "nan":
-					sample_data[field] = "NA"
-			writer.writerow(sample_data)  # Write sample data row by row
-
-	msg(f"Ready with {outfile}")
 
 def merge_str_out(tool_output, tool_name, samples, outtable):
 	rows = [["Genome", tool_name]]
@@ -724,9 +679,9 @@ def merge_tsv_out(tool_output, tool_name, samples, outtable, add_toolname=False,
 			final_df.columns = ["Genome"] + [f"{tool_name}|{col}" for col in final_df.columns if col != "Genome"]
 		final_df.to_csv(outtable, sep="\t", index=False)
 
-def collect_results_for_tool(tool_name, tool_output, tool_outtype, force = False, sort = False, add_toolname = False, samples=None, outtable=None,):
+def collect_results_for_tool(tool_name, tool_output, tool_outtype, force = False, typedir="types", sort = False, add_toolname = False, prefix="samples", samples=None, outtable=None, ):
 	if outtable is None:
-		outtable = os.path.join("types",f"{tool_name}.tsv")
+		outtable = os.path.join(typedir,f"{prefix}_{tool_name}.tsv")
 	
 	if not force and os.path.isfile(outtable):
 		msg(f"{tool_name}: skipping collection, {outtable} already exists", onscreen=True, color = Color.BLUE)
@@ -740,8 +695,8 @@ def collect_results_for_tool(tool_name, tool_output, tool_outtype, force = False
 	
 	msg(f"{tool_name}: typing results are written to {outtable}", onscreen=True, color=Color.GREEN)
 
-def collect_results_for_all_tools(tools, samples, threads, force):
-	arg_list = [(tool.name, tool.output, tool.outtype, force, tool.sort, tool.add_toolname, samples,) for tool in tools]
+def collect_results_for_all_tools(tools, samples, threads, force, typedir, prefix):
+	arg_list = [(tool.name, tool.output, tool.outtype, force, typedir, tool.sort, tool.add_toolname, prefix, samples,) for tool in tools]
 	if debug:
 		for args in arg_list:
 			collect_results_for_tool(*args)
@@ -750,7 +705,7 @@ def collect_results_for_all_tools(tools, samples, threads, force):
 			pool.starmap(collect_results_for_tool, arg_list)
 			
 
-def initialize_tools(pargs, validate = True):
+def initialize_tools(pargs, validate = False, typedir="types"):
 	tools, default_tools = set_tools(selected_tools=pargs.tools, species = pargs.species)
 	
 	if validate:
@@ -800,22 +755,22 @@ def filter_pending_samples(all_samples):
 	msg(f"{len(pending_samples)} samples will be analysed, and {total_tools} tools will be run in total.", onscreen=True, color=Color.MAGENTA)
 	return pending_samples
 
-def run_analysis(tools, pending_samples, pargs):
+def run_analysis(tools, pending_samples, pargs, typedir):
 	if pargs.collect:
 		return
 	print_tools(tools)
 	install_databases(tools)
-	process_all_samples(pending_samples, pargs)
+	process_all_samples(pending_samples, pargs, typedir)
 
 
-def merge_all_results(tools, outtable, samples=None, force=False):
+def merge_all_results(tools, outtable, samples=None, force=False, typedir="types", prefix="samples"):
 	if not force and os.path.isfile(outtable):
 		msg(f"Skip merging, as {outtable} exists")
 		return
 	msg(f"Merging all typing results", onscreen=True, color = Color.YELLOW)
 	merged_df = None
 	for tool in tools:
-		result_path = os.path.join("types", f"{tool.name}.tsv")
+		result_path = os.path.join(typedir, f"{prefix}_{tool.name}.tsv")
 		if os.path.isfile(result_path):
 			df = pd.read_csv(result_path, sep="\t", dtype=str)
 			if merged_df is None:
@@ -830,31 +785,38 @@ def merge_all_results(tools, outtable, samples=None, force=False):
 		merged_df.to_csv(outtable, sep="\t", index=False)
 		msg(f"Merged results saved to {outtable}", onscreen=True, color=Color.GREEN)
 
-def merge_results(tools, all_samples, pargs):
+def merge_results(tools, all_samples, typing_table, threads, force, typedir="types", prefix="samples"):
 	tools_to_collect = [tool for tool in tools.values() if tool.outtype != "-"]
-	collect_results_for_all_tools(tools_to_collect, all_samples, pargs.threads, pargs.force)
-	merge_all_results(tools_to_collect, pargs.typing_table, force=pargs.force)
+	collect_results_for_all_tools(tools_to_collect, all_samples, threads, force, typedir, prefix)
+	merge_all_results(tools_to_collect, typing_table, force=force, typedir=typedir, prefix=prefix)
 
 
-def merge_metadata_to_typing_table(typing_results_name, metadata_tables_and_keys, outtable, key="BioSample"):
+def merge_metadata_to_typing_table(typing_results_name, metadata_tables_and_keys, outtable, species=None):
 	if os.path.isfile(outtable):
 		msg(f"{outtable} is ready, skip merging", onscreen=True, color=Color.BLUE)
 		return
 	msg(f"Reading {typing_results_name}", onscreen=True, color=Color.YELLOW)
 	typing_results = pd.read_csv(typing_results_name, sep="\t", dtype=str).fillna("")
-	for table, key in metadata_tables_and_keys:
-		msg(f"Merging {table} to result", onscreen=True, color=Color.GREEN)
-		additional_df = pd.read_csv(table, sep="\t", dtype=str).fillna("")
-		typing_results = typing_results.merge(additional_df, on=key, how="left").fillna("")
+	for tpl in metadata_tables_and_keys:
+		msg(f"Merging {tpl[0]} to result", onscreen=True, color=Color.GREEN)
+		additional_df = pd.read_csv(tpl[0], sep="\t", dtype=str).fillna("")
+		if len(tpl) == 2:
+			key = tpl[1]
+			typing_results = typing_results.merge(additional_df, on=key, how="left").fillna("")
+		elif len(tpl) == 3:
+			left, right = tpl[1:]
+			typing_results = typing_results.merge(additional_df, left_on=left, right_on=right, how="left").fillna("")
 	
 	if 'country' in typing_results.columns and 'UNRegion' not in typing_results.columns:
 		typing_results['UNRegion'] = typing_results['country'].apply(lambda x: coco.convert(x, to="UNRegion") if pd.notna(x) else "")
 	
-	if 'Isolation source' in typing_results.columns and 'papG' in typing_results.columns:
-		typing_results['UPEC'] = (typing_results['Isolation source'] == 'urine') & typing_results['papG'].str.contains('papgII', na=False)	
-	
+	if species == "ecoli":
+		if 'Isolation source' in typing_results.columns and 'papG' in typing_results.columns:
+			typing_results['UPEC'] = (typing_results['Isolation source'] == 'urine') & typing_results['papG'].str.contains('papgII', na=False)	
+		
 	typing_results.to_csv(outtable, sep="\t", index=False)
 	msg(f"Ready with {outtable}", onscreen=True, color=Color.CYAN)
+
 
 def main(args=None):
 	global debug
@@ -863,23 +825,43 @@ def main(args=None):
 	setup_environment()
 	init_logging()
 	
-	tools, default_tools = initialize_tools(pargs, validate = False)
+	resdir = "results"
+	typedir = "types"
+	for item in resdir, typedir:
+		mkdir_force(item)
+	typing_table = os.path.join(resdir, f"{pargs.prefix}_typing_results.tsv")
+	typing_table_with_metadata = os.path.join(resdir, f"0_{pargs.prefix}_typing_results.metadata.tsv")
+	filtered_table = os.path.join(resdir, f"1_{pargs.prefix}_typing_results_filtered.tsv")
+	prevalence_table = os.path.join(resdir, f"2_{pargs.prefix}_typing_results_filtered_prevalence.tsv")
+	frequent_types = os.path.join(resdir, f"3_{pargs.prefix}_typing_results_filtered_frequent_types.tsv")
+	
+	tools, default_tools = initialize_tools(pargs, validate = False, typedir=typedir)
 	all_samples = load_samples(pargs, default_tools)
 	if not all_samples:
 		return
 	
-	
 	pending_samples = filter_pending_samples(all_samples)
-	run_analysis(tools, pending_samples, pargs)
-	merge_results(tools, all_samples, pargs)
+	run_analysis(tools, pending_samples, pargs, typedir)
+	merge_results(default_tools, all_samples, typing_table, pargs.threads, pargs.force, typedir, prefix=pargs.prefix)
+	
+	
+	
 	
 	if pargs.species == "ecoli":
 		stat_table = "Statistics/merged_stats.tsv"
-		collect_results_for_tool("stats", "Statistics/*.stats.tsv", "tsv", all_samples, outtable=stat_table)
-		merge_metadata_to_typing_table(pargs.typing_table, [(stat_table,"Genome",),(pargs.sample_dates_locations,"BioSample",),(pargs.sample_sources_keywords,"BioSample")], pargs.typing_table_with_metadata)
-		filter_table(pargs.typing_table_with_metadata, pargs.filtered_table)
-		create_prevalence_table(pargs.filtered_table, pargs.prevalence_table)
-
-
+		collect_results_for_tool(tool_name="stats", tool_output="Statistics/*.stats.tsv", tool_outtype="tsv", samples=all_samples, outtable=stat_table, typedir=typedir, prefix=pargs.prefix)
+		table1 = "Metadata/biosamples.dates.locations.tsv"
+		table2 = "Metadata/urinary.selected_biosamples.sources_and_keywords.20250307.tsv"
+		tables_to_merge = [(stat_table, "Genome",),(table1,"BioSample",),(table2,"BioSample")]
+	elif pargs.species == "stapha":
+		table1 = "Metadata/genomes_biosamples.tsv"
+		table2 = "Metadata/genomes.dates_and_locations.20250319.tsv"
+		tables_to_merge = [(table1, "Genome",),(table2, "Genome",)]
+	
+	merge_metadata_to_typing_table(typing_table, tables_to_merge, typing_table_with_metadata, species=pargs.species)
+	filter_table(typing_table_with_metadata, filtered_table, species=pargs.species)
+	create_prevalence_table(filtered_table, prevalence_table, frequent_types, pargs.species)
+	
 if __name__ == "__main__":
 	main()
+

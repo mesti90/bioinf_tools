@@ -28,14 +28,6 @@ def parse_result(amr_raw, outfile): #TODO
 	grouped = df.groupby("Class")["Element symbol"].apply(lambda x: "|".join(x.unique())).reset_index().T
 	grouped.to_csv(outfile, sep="\t", index=False, header=None)
 	msg(f"Ready with {outfile}")
-	
-	
-
-def read_output(outfile):
-	if not os.path.isfile(outfile):
-		return None
-	else:
-		return read_oneliner_table(outfile)
 
 def check_install(container):
 	return check_install_general("amrfinder", "-h", container=container)

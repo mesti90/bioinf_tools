@@ -5,8 +5,6 @@ import shutil
 import argparse
 from pathlib import Path
 
-module_name = "spatyper"
-
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -64,7 +62,6 @@ def check_install(container):
 	return check_install_general("spatyper", "-h", container=container)
 
 def main(args=None):
-
 	pargs = parse_args(args)
 	##if not check_install(pargs.container):
 	##	return
@@ -79,7 +76,7 @@ def main(args=None):
 	
 	# Skip processing if output already exists"""
 	if os.path.isfile(outfile):
-		msg(f"{outfile} exists, skipping {module_name}")
+		msg(f"{outfile} exists, skipping {__name__}")
 		return
 	
 	create_paths(tmpdir, Path(outfile).parent)
