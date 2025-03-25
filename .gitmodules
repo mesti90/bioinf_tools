@@ -1,3 +1,6 @@
 [submodule "cardres_download"]
 	path = cardres_download
 	url = git@github.com:mesti90/cardres_download.git
+[submodule "prophyl"]
+	path = prophyl
+	url = git@github.com:kintses-lab/prophyl.git
