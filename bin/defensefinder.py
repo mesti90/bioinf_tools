@@ -80,7 +80,7 @@ def main(args=None):
 	genome = pargs.genome if pargs.genome else assembly_base
 	outfile = pargs.output if pargs.output else os.path.join("results","defensefinder", f"{genome}.defensefinder.tsv")
 	tempdir = pargs.tmp if pargs.tmp else os.path.join("temp","defensefinder",f"{genome}_defensefinder")
-	df_raw = os.path.join(tempdir,f"{assembly_without_gz}_defense_finder_systems.tsv")
+	df_raw = os.path.join(tempdir,f"{genome}_defense_finder_systems.tsv")
 	
 	
 	if os.path.isfile(outfile):

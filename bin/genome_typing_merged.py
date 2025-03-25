@@ -203,8 +203,6 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	
 	
 	common_tools = {
-		"calculate_N95": Tool(name="calculate_N95", module_name="calculate_N", assembly=assembly, genome=genome, N=95, outtype="str"),
-		"calculate_N50": Tool(name="calculate_N50", module_name="calculate_N", assembly=assembly, genome=genome, N=50, outtype="str"),
 		"genomic_stats": Tool(name="genomic_stats", assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4", container_dir=container_dir),
 		"defensefinder": Tool(name="defensefinder", assembly=unzipped_assembly, genome=genome, threads=threads, db_path=os.path.join(db_dir, "defensefinder"),
 			docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", container_dir=container_dir),
@@ -542,8 +540,8 @@ def filter_table(typing_table, filtered_table, species):
 		('N_count/genome_size', 'low'),
 		('contig_number', 'low'),
 		('genome_size', 'high'),
-		('calculate_N95', 'high'),
-		('calculate_N50', 'high'),
+		('N95', 'high'),
+		('N50', 'high'),
 		('gc_content', 'middle')
 	]
 
@@ -818,6 +816,8 @@ def merge_metadata_to_typing_table(typing_results_name, metadata_tables_and_keys
 	msg(f"Ready with {outtable}", onscreen=True, color=Color.CYAN)
 
 
+def create_tree()
+
 def main(args=None):
 	global debug
 	pargs = parse_args(args)
@@ -853,6 +853,7 @@ def main(args=None):
 		table1 = "Metadata/biosamples.dates.locations.tsv"
 		table2 = "Metadata/urinary.selected_biosamples.sources_and_keywords.20250307.tsv"
 		tables_to_merge = [(stat_table, "Genome",),(table1,"BioSample",),(table2,"BioSample")]
+		
 	elif pargs.species == "stapha":
 		table1 = "Metadata/genomes_biosamples.tsv"
 		table2 = "Metadata/genomes.dates_and_locations.20250319.tsv"
