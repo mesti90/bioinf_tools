@@ -15,25 +15,12 @@ import country_converter as coco
 import pandas as pd
 import numpy as np
 import re
-import gc
 import psutil
 import logging
 import pickle
 from orderedset import OrderedSet
-
-#memory_logger = None
-#
-#def init_memory_logger():
-#	global memory_logger
-#	memory_logger = logging.getLogger("memory_logger")
-#	memory_logger.setLevel(logging.INFO)
-#	memory_log_handler = logging.FileHandler("memory_usage.log")
-#	formatter = logging.Formatter("%(asctime)s [%(process)d] [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S")
-#	memory_log_handler.setFormatter(formatter)
-#	memory_logger.addHandler(memory_log_handler)
-#
-#init_memory_logger()
-#
+from Bio import Phylo
+import matplotlib.pyplot as plt
 
 def log_memory(tag=""):
 	return
@@ -59,10 +46,15 @@ def parse_args(args=None):
 	#parser.add_argument("-kraken_threads",help="Maximum number of kraken instances", type=int, default=8)
 	parser.add_argument("-t","--tools", help="Comma-separated list of tools to use", type=lambda x: x.split(','), default=None)
 	parser.add_argument("-debug", help="Debug", action="store_true")
-	parser.add_argument("-c","--collect", help="Only collect available results",action='store_true')
 	parser.add_argument("-p","--prefix", help="Prefix for output files", default="samples")
-	parser.add_argument("-incidence", help="Optional incidence matrix file (incidence_matrix.tsv)", default="")
 	parser.add_argument("-f","--force",help="Force overwriting typing table",action='store_true')
+	
+	#Optional module-specific flags
+	parser.add_argument("--typing", help="Run typing module only", action="store_true")
+	parser.add_argument("--collect", help="Run result collection only", action="store_true")
+	parser.add_argument("--tree", help="Run tree construction only", action="store_true")
+
+	
 	return parser.parse_args(args)
 
 def setup_environment():
@@ -515,6 +507,7 @@ def drop_outliers(data, column_method_pairs):
 def filter_table(typing_table, filtered_table, species):
 	if os.path.isfile(filtered_table):
 		msg(f"{filtered_table} is ready, skip filtering", onscreen=True)
+		return
 
 	msg(f"Filtering {typing_table}", onscreen=True, color=Color.YELLOW)
 
@@ -600,6 +593,8 @@ def filter_table(typing_table, filtered_table, species):
 
 
 def create_prevalence_table(intable, outtable, frequent_types, species):
+	if os.path.isfile(outtable):
+		msg(f"{outtable} is ready, skipping prevalence analysis", onscreen=True)
 	df = pd.read_csv(intable, sep="\t")
 
 	# Define species-specific combined type
@@ -715,12 +710,6 @@ def initialize_tools(pargs, validate = False, typedir="types"):
 	
 	return tools, default_tools
 
-def load_samples(pargs, default_tools):
-	if pargs.incidence and os.path.exists(pargs.incidence):
-		return read_incidence_file(pargs.incidence)
-	return determine_samples(pargs, default_tools)
-
-
 def read_incidence_file(incidence_file):
 	samples = []
 	with open(incidence_file, "r", newline="") as f:
@@ -734,17 +723,25 @@ def read_incidence_file(incidence_file):
 			samples.append(sample)
 	return samples
 
-def determine_samples(pargs, default_tools):
+def determine_samples(pargs, default_tools=None):
 	all_samples = read_sample_table(pargs.samples, pargs.exclude_samples)
 	if not all_samples:
-		return False
-	tool_list = pargs.tools if pargs.tools else default_tools
-	for sample in all_samples:
-		sample.tools_to_run = []
-		for tool in tool_list:
-			tool_output_path = os.path.join("types", tool, f"{sample.genome}.{tool}.tsv")
-			if not (os.path.exists(tool_output_path) or (tool == "orf_predict" and os.path.exists(os.path.join("proteins", f"{sample.genome}.faa")))):
-				sample.tools_to_run.append(tool)
+		return []
+
+	# If default_tools is given (i.e. for typing), determine tools_to_run
+	if default_tools:
+		tool_list = pargs.tools if pargs.tools else default_tools
+		for sample in all_samples:
+			sample.tools_to_run = []
+			for tool in tool_list:
+				tool_output_path = os.path.join("types", tool, f"{sample.genome}.{tool}.tsv")
+				if not (os.path.exists(tool_output_path) or
+				        (tool == "orf_predict" and os.path.exists(os.path.join("proteins", f"{sample.genome}.faa")))):
+					sample.tools_to_run.append(tool)
+	else:
+		for sample in all_samples:
+			sample.tools_to_run = []  # still needed for compatibility
+
 	return all_samples
 
 def filter_pending_samples(all_samples):
@@ -816,37 +813,109 @@ def merge_metadata_to_typing_table(typing_results_name, metadata_tables_and_keys
 	msg(f"Ready with {outtable}", onscreen=True, color=Color.CYAN)
 
 
-def create_tree()
+def prepare_tables_for_tree(typing_table, sample_table, outdir="tree/input"):
+	# Load the table
+	
+	df = pd.read_csv(typing_table, sep="\t", dtype=str).fillna("")
+	sample_df = pd.read_csv(sample_table, sep="\t", dtype=str).fillna("")
+	df = df.merge(sample_df, how="left", on="Genome")
 
-def main(args=None):
-	global debug
-	pargs = parse_args(args)
-	debug = pargs.debug
-	setup_environment()
-	init_logging()
+	# Rename "Genome" column to "assembly"
+	df.rename(columns={"Genome": "assembly", "Assembly": "assembly_path"}, inplace=True)
+	df["assembly_path"] = df["assembly_path"].map(os.path.abspath)
+
+	# Ensure R1_path and R2_path columns exist
+	for col in ["R1_path", "R2_path"]:
+		if col not in df.columns:
+			df[col] = ""
 	
-	resdir = "results"
-	typedir = "types"
-	for item in resdir, typedir:
-		mkdir_force(item)
-	typing_table = os.path.join(resdir, f"{pargs.prefix}_typing_results.tsv")
-	typing_table_with_metadata = os.path.join(resdir, f"0_{pargs.prefix}_typing_results.metadata.tsv")
-	filtered_table = os.path.join(resdir, f"1_{pargs.prefix}_typing_results_filtered.tsv")
-	prevalence_table = os.path.join(resdir, f"2_{pargs.prefix}_typing_results_filtered_prevalence.tsv")
-	frequent_types = os.path.join(resdir, f"3_{pargs.prefix}_typing_results_filtered_frequent_types.tsv")
+	invalid = (	(df["mlst"] == "") | df["mlst"].str.contains(r"\|") )
+	df_filtered = df[~invalid]
 	
-	tools, default_tools = initialize_tools(pargs, validate = False, typedir=typedir)
-	all_samples = load_samples(pargs, default_tools)
+	if not os.path.isdir(outdir):
+		mkdir_force(outdir)
+	
+	mlst_list = []
+	for mlst, group in df_filtered.groupby("mlst"):
+		if len(group) >= 10:
+			mlst_list.append(mlst)
+			filename = os.path.join(outdir, f"typing_results.ST{mlst}.tsv")
+			group.to_csv(filename, sep="\t", index=False)
+	return mlst_list
+
+def run_treebuilder_pipeline(mlst_list, indir = "tree/input", outdir="tree/trees", config="config-prophyl.yaml"):
+	mkdir_force(outdir)
+	for mlst in mlst_list:
+		tree_dir = os.path.join(outdir, f"ST{mlst}")
+		tree_file = os.path.join(tree_dir, "final_tree.nwk")
+		if os.path.isfile(tree_file):
+			msg(f"{tree_file} is already done, skipping nextflow for {mlst}", onscreen=True,color=Color.YELLOW)
+			continue
+		msg(f"Running nextflow for {mlst}", onscreen=True)
+		in_tsv = os.path.join(indir, f"typing_results.ST{mlst}.tsv")
+		run_command(["bash", "./prophyl/nextflow", "run", "-ansi-log", "false", "./prophyl/build_tree.nf", "-profile", "cluster", "--assemblies", os.path.abspath(in_tsv), "--resdir", tree_dir, "-params-file", os.path.abspath(config)])
+
+
+def plot_tree_to_pdf(tree_file, out_pdf, title=None):
+	"""
+	Plot a phylogenetic tree from a Newick file and save it as a PDF.
+
+	Parameters:
+		tree_file (str or Path): Path to the .nwk Newick tree file.
+		out_pdf (str or Path): Path to the output PDF file.
+		title (str): Optional title for the tree plot.
+	"""
+	tree = Phylo.read(tree_file, "newick")
+	n_tips = len(tree.get_terminals())
+
+	page_height = max(6, min(0.2 * n_tips, 50))
+	page_width = 8
+
+	fig = plt.figure(figsize=(page_width, page_height))
+	ax = fig.add_subplot(1, 1, 1)
+	Phylo.draw(tree, do_show=False, axes=ax)
+	
+	if title:
+		plt.title(title, fontsize=10)
+	else:
+		plt.title(os.path.basename(tree_file), fontsize=10)
+
+	plt.tight_layout()
+	plt.savefig(out_pdf)
+	plt.close()
+	print(f"Saved: {out_pdf}")
+
+def plot_trees(mlst_list, folder="tree/trees"):
+	input_dir = Path(folder)
+
+	for mlst in mlst_list:
+		tree_file = os.path.join(folder, f"ST{mlst}", "final_tree.nwk")
+		out_pdf = os.path.join(folder, f"ST{mlst}.final_tree.pdf")
+		plot_tree_to_pdf(tree_file, out_pdf)
+
+	msg("✅ Tree plots are created")
+
+
+#H-type
+#O-type
+#
+#Continent
+#
+#country
+#we need metadata_filtered
+
+
+def run_typing_pipeline(pargs, tools, typing_table, typedir, all_samples):
 	if not all_samples:
 		return
-	
 	pending_samples = filter_pending_samples(all_samples)
 	run_analysis(tools, pending_samples, pargs, typedir)
+
+def collect_typing_results(pargs, default_tools, typedir, resdir, typing_table, filtered_table, all_samples):
 	merge_results(default_tools, all_samples, typing_table, pargs.threads, pargs.force, typedir, prefix=pargs.prefix)
-	
-	
-	
-	
+	prevalence_table = os.path.join(resdir, f"2_{pargs.prefix}_typing_results_filtered_prevalence.tsv")
+	frequent_types = os.path.join(resdir, f"3_{pargs.prefix}_typing_results_filtered_frequent_types.tsv")
+	typing_table_with_metadata = os.path.join(resdir, f"0_{pargs.prefix}_typing_results.metadata.tsv")
 	if pargs.species == "ecoli":
 		stat_table = "Statistics/merged_stats.tsv"
 		collect_results_for_tool(tool_name="stats", tool_output="Statistics/*.stats.tsv", tool_outtype="tsv", samples=all_samples, outtable=stat_table, typedir=typedir, prefix=pargs.prefix)
@@ -862,6 +931,57 @@ def main(args=None):
 	merge_metadata_to_typing_table(typing_table, tables_to_merge, typing_table_with_metadata, species=pargs.species)
 	filter_table(typing_table_with_metadata, filtered_table, species=pargs.species)
 	create_prevalence_table(filtered_table, prevalence_table, frequent_types, pargs.species)
+	
+	
+def create_tree(pargs, filtered_table):
+	if pargs.species=="ecoli":
+		mlst_list = prepare_tables_for_tree(filtered_table, pargs.samples, "tree/input")
+		run_treebuilder_pipeline(mlst_list, indir = "tree/input", outdir="tree/trees", config="config-prophyl.yaml")
+		plot_trees(mlst_list, folder="tree/trees")
+
+def main(args=None):
+	global debug
+	pargs = parse_args(args)
+	debug = pargs.debug
+	setup_environment()
+	init_logging()
+	
+	resdir = "results"
+	typedir = "types"
+	for item in [resdir, typedir]:
+		mkdir_force(item)
+	typing_table = os.path.join(resdir, f"{pargs.prefix}_typing_results.tsv")
+	filtered_table = os.path.join(resdir, f"1_{pargs.prefix}_typing_results_filtered.tsv")
+	
+	
+	
+	do_typing = pargs.typing or not (pargs.typing or pargs.collect or pargs.tree)
+	do_collect = pargs.collect or not (pargs.typing or pargs.collect or pargs.tree)
+	do_tree = pargs.tree or not (pargs.typing or pargs.collect or pargs.tree)
+
+	
+	msg(f"🧪 Typing: {do_typing}, 📊 Collect: {do_collect}, 🌲 Tree: {do_tree}", onscreen=True)
+	
+	if do_typing or do_collect:
+		tools, default_tools = initialize_tools(pargs, validate=False, typedir=typedir)
+	else:
+		tools, default_tools = None, None
+	
+	all_samples = determine_samples(pargs, default_tools)
+	if not all_samples:
+		return
+	
+	if pargs.tree and not do_collect:
+		msg("⚠️  Warning: running tree without collection — make sure filtered table exists!", onscreen=True)
+	
+	if do_typing:
+		run_typing_pipeline(pargs, tools, typing_table, typedir, all_samples)
+	if do_collect:
+		collect_typing_results(pargs, default_tools, typedir, resdir, typing_table, filtered_table, all_samples)
+	if do_tree:
+		create_tree(pargs, filtered_table)
+
+
 	
 if __name__ == "__main__":
 	main()
