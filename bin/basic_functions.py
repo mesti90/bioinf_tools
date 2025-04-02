@@ -33,7 +33,7 @@ class CommandResult:
 		self.stdout = stdout
 		self.stderr = stderr
 
-def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, singularity_cmd="exec"):
+def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, singularity_cmd="exec", onscreen=False):
 	"""
 	Prints and executes cmd, always capturing stdout and stderr.
 
@@ -50,7 +50,7 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, sing
 	# Set default bind paths if a container is used
 	# Convert command to Singularity-compatible format if container is used
 	runcmd = convert_cmd_to_runcmd(cmd, container, bind, singularity_cmd)
-	msg(f"Executing: {' '.join(runcmd)}")
+	msg(f"Executing: {' '.join(runcmd)}", onscreen=onscreen)
 	stdout_result, stderr_result = "", ""
 	singularity_tmpdir = None
 	try:

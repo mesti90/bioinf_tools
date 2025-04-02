@@ -22,6 +22,11 @@ from orderedset import OrderedSet
 from Bio import Phylo
 import matplotlib.pyplot as plt
 
+CONTAINER_DIR = "/node8_R10/kintses_lab/containers"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+
 def log_memory(tag=""):
 	return
 	"""Log memory usage to a separate log file."""
@@ -190,7 +195,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	assembly = sample.assembly if sample else ""
 	unzipped_assembly = sample.unzipped_assembly if sample else ""
 	orf = sample.orf if sample else ""
-	container_dir = "/node10_R10/vasarhelyib/containers"
+	container_dir = CONTAINER_DIR
 	db_dir = "/node8_R10/kintses_lab/databases"
 	
 	
@@ -855,45 +860,21 @@ def run_treebuilder_pipeline(mlst_list, indir = "tree/input", outdir="tree/trees
 		in_tsv = os.path.join(indir, f"typing_results.ST{mlst}.tsv")
 		run_command(["bash", "./prophyl/nextflow", "run", "-ansi-log", "false", "./prophyl/build_tree.nf", "-profile", "cluster", "--assemblies", os.path.abspath(in_tsv), "--resdir", tree_dir, "-params-file", os.path.abspath(config)])
 
+def create_single_tree_plot(mlst, metadir, folder):
+	tree_file = os.path.join(folder, f"ST{mlst}", "final_tree.nwk")
+	out_pdf = os.path.join(folder, f"ST{mlst}.final_tree.pdf")
+	metadata = os.path.join(metadir, f"typing_results.ST{mlst}.tsv")
+	msg(f"Drawing tree for {mlst}", onscreen=True)
+	TREE_SCRIPT = os.path.join(SCRIPT_DIR, "tree_drawing.R")
+	run_command(["Rscript", TREE_SCRIPT, "-t", tree_file, "-m", metadata, "-o", out_pdf], container=os.path.join(CONTAINER_DIR, "mesti90-treeplot_r.1.0.sif"))
+	msg(f"Ready with {out_pdf}", onscreen=True)
 
-def plot_tree_to_pdf(tree_file, out_pdf, title=None):
-	"""
-	Plot a phylogenetic tree from a Newick file and save it as a PDF.
-
-	Parameters:
-		tree_file (str or Path): Path to the .nwk Newick tree file.
-		out_pdf (str or Path): Path to the output PDF file.
-		title (str): Optional title for the tree plot.
-	"""
-	tree = Phylo.read(tree_file, "newick")
-	n_tips = len(tree.get_terminals())
-
-	page_height = max(6, min(0.2 * n_tips, 50))
-	page_width = 8
-
-	fig = plt.figure(figsize=(page_width, page_height))
-	ax = fig.add_subplot(1, 1, 1)
-	Phylo.draw(tree, do_show=False, axes=ax)
-	
-	if title:
-		plt.title(title, fontsize=10)
-	else:
-		plt.title(os.path.basename(tree_file), fontsize=10)
-
-	plt.tight_layout()
-	plt.savefig(out_pdf)
-	plt.close()
-	print(f"Saved: {out_pdf}")
-
-def plot_trees(mlst_list, folder="tree/trees"):
+def plot_trees(mlst_list, threads, metadir="tree/input", folder="tree/trees"):
 	input_dir = Path(folder)
-
-	for mlst in mlst_list:
-		tree_file = os.path.join(folder, f"ST{mlst}", "final_tree.nwk")
-		out_pdf = os.path.join(folder, f"ST{mlst}.final_tree.pdf")
-		plot_tree_to_pdf(tree_file, out_pdf)
-
-	msg("✅ Tree plots are created")
+	args = [(mlst, metadir, folder,) for mlst in mlst_list]
+	with mp.Pool(threads) as pool:
+		pool.starmap(create_single_tree_plot, args)
+	msg("✅ Tree plots are ready", onscreen=True)
 
 
 #H-type
@@ -935,9 +916,11 @@ def collect_typing_results(pargs, default_tools, typedir, resdir, typing_table, 
 	
 def create_tree(pargs, filtered_table):
 	if pargs.species=="ecoli":
-		mlst_list = prepare_tables_for_tree(filtered_table, pargs.samples, "tree/input")
-		run_treebuilder_pipeline(mlst_list, indir = "tree/input", outdir="tree/trees", config="config-prophyl.yaml")
-		plot_trees(mlst_list, folder="tree/trees")
+		INPUT_DIR = "tree/input"
+		TREE_DIR = "tree/trees"
+		mlst_list = prepare_tables_for_tree(filtered_table, pargs.samples, outdir = INPUT_DIR)
+		run_treebuilder_pipeline(mlst_list, indir = INPUT_DIR, outdir=TREE_DIR, config="config-prophyl.yaml")
+		plot_trees(mlst_list, pargs.threads, metadir = INPUT_DIR, folder=TREE_DIR)
 
 def main(args=None):
 	global debug
