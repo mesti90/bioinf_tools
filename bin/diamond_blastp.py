@@ -33,14 +33,27 @@ def install_database(db_path=None,db_name=None,container=None,**kwargs):
 	except Exception as e:
 		msg(f"Error installing database: {e}", log_level=logging.ERROR)
 		
-def run_analysis(genome, assembly, db_path, db_name, outfile, threads, container):
+def run_analysis(genome, assembly, db_path, db_name, outfile, threads, container, add_aligned_seqs=False):
 	"""Runs DIAMOND blastp analysis using the CardRes database."""
 	if os.path.isfile(outfile):
 		msg(f"Output already exists: {outfile}. Skipping analysis.", log_level=logging.INFO)
 		return
 	
 	db = os.path.join(db_path, db_name)
-	cmd = f"diamond blastp -c1 --query {assembly} --db {db} --out {outfile} --sensitive --header --outfmt 6 qseqid sseqid length qlen slen qstart qend sstart send pident evalue bitscore qcovhsp scovhsp --query-cover 80 --query-gencode 11 --min-orf 1 --id 80 --threads {threads} --quiet --max-target-seqs 1"
+	outfmt_fields = [
+		"qseqid", "sseqid", "length", "qlen", "slen",
+		"qstart", "qend", "sstart", "send",
+		"pident", "evalue", "bitscore", "qcovhsp", "scovhsp"
+	]
+	if add_aligned_seqs:
+		outfmt_fields.extend(["qseq", "sseq"])
+	outfmt_str = " ".join(outfmt_fields)
+	cmd = (
+		f"diamond blastp -c1 --query {assembly} --db {db} --out {outfile} "
+		f"--sensitive --header --outfmt 6 {outfmt_str} "
+		f"--query-cover 80 --query-gencode 11 --min-orf 1 --id 80 "
+		f"--threads {threads} --quiet --max-target-seqs 1"
+	)
 	result = run_command(cmd, container)
 	
 	#if result.stderr or "Error" in result.stdout:

@@ -256,6 +256,9 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads, outtype="str"),
 		"ectyper": Tool(name="ectyper", assembly=unzipped_assembly, genome=genome,
 			docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", container_dir = container_dir),
+		"clb": Tool(name="clb", module_name="diamond_blastp", assembly=orf, genome=genome,docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
+			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","colibactin"), db_name="clb.dmnd", threads=threads, outtype="str"),
+		
 		}
 	}
 	
@@ -510,9 +513,9 @@ def drop_outliers(data, column_method_pairs):
 	return data.loc[common_indices]
 
 def filter_table(typing_table, filtered_table, species):
-	if os.path.isfile(filtered_table):
-		msg(f"{filtered_table} is ready, skip filtering", onscreen=True)
-		return
+	##if os.path.isfile(filtered_table):
+	##	msg(f"{filtered_table} is ready, skip filtering", onscreen=True)
+	##	return
 
 	msg(f"Filtering {typing_table}", onscreen=True, color=Color.YELLOW)
 
@@ -598,8 +601,8 @@ def filter_table(typing_table, filtered_table, species):
 
 
 def create_prevalence_table(intable, outtable, frequent_types, species):
-	if os.path.isfile(outtable):
-		msg(f"{outtable} is ready, skipping prevalence analysis", onscreen=True)
+	##if os.path.isfile(outtable):
+	##	msg(f"{outtable} is ready, skipping prevalence analysis", onscreen=True)
 	df = pd.read_csv(intable, sep="\t")
 
 	# Define species-specific combined type
