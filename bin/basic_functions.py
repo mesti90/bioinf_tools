@@ -59,7 +59,7 @@ def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, sing
 		err_handle = open(errfile, "w") if errfile else subprocess.PIPE
 		env = os.environ.copy()
 		if container is not None:
-			singularity_tmpdir = tempfile.mkdtemp(dir="/node10_R10/tmp")
+			singularity_tmpdir = tempfile.mkdtemp(dir="/node10_R10/singularity_tmp")
 			env["SINGULARITY_TMPDIR"] = singularity_tmpdir
 			
 		# Always capture both stdout and stderr

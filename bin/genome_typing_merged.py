@@ -125,8 +125,8 @@ class Tool:
 		if self.docker_source and self.docker_provider and self.docker_version:
 			if isinstance(self.docker_source, tuple):
 				self.container = {}
-				for s,p,v,key in zip(self.docker_source, self.docker_provider, self.docker_version, self.container_keys):
-					self.container[key] = self.check_container_sub(s,p,v)
+				for s,p,v in zip(self.docker_source, self.docker_provider, self.docker_version):
+					self.container[s] = self.check_container_sub(s,p,v)
 			else:
 				self.container = self.check_container_sub(self.docker_source, self.docker_provider, self.docker_version)
 	
@@ -134,6 +134,13 @@ class Tool:
 		self.db_name = name
 	
 	def set_module(self):
+		if self.module_name not in globals():
+			try:
+				import_module(self.module_name)
+			except ImportError as e:
+				msg(f"❌ Error importing module '{self.module_name}': {e}", color=Color.RED)
+				self.module = None
+				return
 		self.module = globals().get(self.module_name, None)
 	
 	def __getattr__(self, name):
@@ -201,29 +208,18 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	
 	common_tools = {
 		"genomic_stats": Tool(name="genomic_stats", assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4", container_dir=container_dir),
-		"defensefinder": Tool(name="defensefinder", assembly=unzipped_assembly, genome=genome, threads=threads, db_path=os.path.join(db_dir, "defensefinder"),
-			docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", container_dir=container_dir),
+		"defensefinder": Tool(name="defensefinder", assembly=unzipped_assembly, genome=genome, threads=threads, db_path=os.path.join(db_dir, "defensefinder"),docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", container_dir=container_dir),
 		"orf_predict": Tool(name="orf_predict", assembly=unzipped_assembly, genome=genome, output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", container_dir=container_dir, outtype="-"),
-		"cardresblast": Tool(name="cardresblast", module_name="diamond_blastp", assembly=orf, genome=genome,
-			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir, aa=True, db_path=os.path.join(db_dir,"cardres","v250203"), db_name="cardres.dmnd", threads=threads, outtype="str"),
-		"kraken": Tool(name="kraken", assembly=unzipped_assembly, genome=genome,
-			db_path=os.path.join(db_dir,"kraken2"), db_name="bacteria_v230502", threads=threads,
+		"cardresblast": Tool(name="cardresblast", module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_dir=container_dir, aa=True, db_path=os.path.join(db_dir,"cardres","v250203"), db_name="cardres.dmnd", threads=threads, outtype="str"),
+		"kraken": Tool(name="kraken", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir,"kraken2"), db_name="bacteria_v230502", threads=threads,
 			docker_provider="staphb", docker_source="kraken2", docker_version="2.1.3", container_dir=container_dir),
-		"genomad": Tool(name="genomad", assembly=assembly, genome=genome,
-			db_path=os.path.join(db_dir,"genomad","genomad_v1.7"), threads=threads,
-			docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", container_dir=container_dir),
+		"genomad": Tool(name="genomad", assembly=assembly, genome=genome, db_path=os.path.join(db_dir,"genomad","genomad_v1.7"), threads=threads, docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", container_dir=container_dir),
 	}
 	tools_different_databases = {
-		"busco": Tool(name="busco", assembly=unzipped_assembly, genome=genome,
-			db_path=os.path.join(db_dir, "busco"), db_name="*", threads=threads,
-			docker_provider="ezlabgva", docker_source="busco", docker_version="v5.8.2_cv1", container_dir = container_dir, outtype="str"),
-		"mlst": Tool(name="mlst", assembly=unzipped_assembly, genome=genome,
-			db_path=os.path.join(db_dir, "mlst", "mlst_db"), db_name="*",
-			docker_provider="mesti90", docker_source="mlst", docker_version="1.0", container_dir = container_dir, outtype="str"),
-		"amrfinder": Tool(name="amrfinder", assembly=assembly, genome=genome,
-			docker_provider="ncbi", docker_source="amr", docker_version="4.0.15-2024-12-18.1", container_dir = container_dir, db_name="*", threads=threads, sort=True, add_toolname=True),
-		"virulencefinder": Tool(name="virulencefinder", assembly=unzipped_assembly, genome=genome,
-			db_name="*", docker_provider="mesti90", docker_source="virulencefinder", docker_version="1.0", container_dir = container_dir, outtype="str"),
+		"busco": Tool(name="busco", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir, "busco"), db_name="*", threads=threads, docker_provider="ezlabgva", docker_source="busco", docker_version="v5.8.2_cv1", container_dir = container_dir, outtype="str"),
+		"mlst": Tool(name="mlst", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir, "mlst", "mlst_db"), db_name="*", docker_provider="mesti90", docker_source="mlst", docker_version="1.0", container_dir = container_dir, outtype="str"),
+		"amrfinder": Tool(name="amrfinder", assembly=assembly, genome=genome, docker_provider="ncbi", docker_source="amr", docker_version="4.0.15-2024-12-18.1", container_dir = container_dir, db_name="*", threads=threads, sort=True, add_toolname=True),
+		"virulencefinder": Tool(name="virulencefinder", assembly=unzipped_assembly, genome=genome, db_name="*", docker_provider="mesti90", docker_source="virulencefinder", docker_version="1.0", container_dir = container_dir, outtype="str"),
 	}
 	if species == "stapha":
 		tools_different_databases["busco"].set_db_name("staphylococcus_odb12")
@@ -239,26 +235,17 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	species_tools = {
 	"stapha":
 		{
-		"spatyper": Tool(name="spatyper", assembly=unzipped_assembly, genome=genome,
-			db_path=os.path.join(db_dir, "spatyper", "spatyper_db_20250226"), 
-			docker_provider="mesti90", docker_source="spatyper", docker_version="1.0", container_dir = container_dir, outtype="str"),
-		"sccmec": Tool(name="sccmec", assembly=unzipped_assembly, genome=genome,
-			docker_provider="mesti90", docker_source="sccmec", docker_version="1.0", container_dir = container_dir),
-		"cap": Tool(name="cap", assembly=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir, aa=True, db_path=os.path.join(db_dir,"S_aureus_genes","cap_genes"), db_name="cap_genes.dmnd", threads=threads),
+			"spatyper": Tool(name="spatyper", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir, "spatyper", "spatyper_db_20250226"), docker_provider="mesti90", docker_source="spatyper", docker_version="1.0", container_dir = container_dir, outtype="str"),
+			"sccmec": Tool(name="sccmec", assembly=unzipped_assembly, genome=genome, docker_provider="mesti90", docker_source="sccmec", docker_version="1.0", container_dir = container_dir),
+			"cap": Tool(name="cap", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_dir=container_dir, db_path=os.path.join(db_dir,"S_aureus_genes","cap_genes"), db_name="cap_genes.dmnd", threads=threads),
 		},
 	"ecoli":
 		{
-		"serotypefinder": Tool(name="serotypefinder", assembly=unzipped_assembly, genome=genome,
-			db_path=os.path.join(db_dir, "serotypefinder", "serotypefinder_db"),
-			docker_provider="mesti90", docker_source="serotypefinder", docker_version="1.0", container_dir = container_dir),
-		"papG": Tool(name="papG", module_name="diamond_blastp", assembly=orf, genome=genome,
-			docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
-			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads, outtype="str"),
-		"ectyper": Tool(name="ectyper", assembly=unzipped_assembly, genome=genome,
-			docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", container_dir = container_dir),
-		"clb": Tool(name="clb", module_name="diamond_blastp", assembly=orf, genome=genome,docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_keys=("diamond", "emboss"), container_dir=container_dir,
-			aa=True, db_path=os.path.join(db_dir,"E_coli_genes","colibactin"), db_name="clb.dmnd", threads=threads, outtype="str"),
-		
+			"serotypefinder": Tool(name="serotypefinder", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir, "serotypefinder", "serotypefinder_db"), docker_provider="mesti90", docker_source="serotypefinder", docker_version="1.0", container_dir = container_dir),
+			"papG": Tool(name="papG", module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_dir=container_dir, aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads, outtype="str"),
+			"ectyper": Tool(name="ectyper", assembly=unzipped_assembly, genome=genome, docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", container_dir = container_dir),
+			"clb": Tool(name="clb", module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"),  container_dir=container_dir, db_path=os.path.join(db_dir,"E_coli_genes","colibactin"), db_name="clb.dmnd", threads=threads, outtype="str"),
+			"fimH": Tool(name="fimH", module_name="detect_protein_variants", orf=orf, genome=genome, container_dir=container_dir, db_path=os.path.join(db_dir, "E_coli_genes","fimH"), db_name="fimH.mature.dmnd",gene="fimH",gene_seq="fimH.mature.faa",variants="N70S,S78N",docker_provider=("buchfink","staphb",), docker_source=("diamond","mafft",), docker_version=("2.1.11", "7.526",),threads=threads),
 		}
 	}
 	
@@ -272,7 +259,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	else:
 		tools_to_return = all_tools.copy()
 	
-	if any(getattr(tool, "aa", False) for tool in tools_to_return.values()):
+	if any(getattr(tool, "orf", False) for tool in tools_to_return.values()):
 		if "orf_predict" not in tools_to_return:
 			if not os.path.isfile(all_tools["orf_predict"].output):
 				tools_to_return["orf_predict"] = all_tools["orf_predict"]
@@ -934,7 +921,8 @@ def main(args=None):
 	
 	resdir = "results"
 	typedir = "types"
-	for item in [resdir, typedir]:
+	singu_tmp = "/node10_R10/singularity_tmp"
+	for item in [resdir, typedir, singu_tmp]:
 		mkdir_force(item)
 	typing_table = os.path.join(resdir, f"{pargs.prefix}_typing_results.tsv")
 	filtered_table = os.path.join(resdir, f"1_{pargs.prefix}_typing_results_filtered.tsv")

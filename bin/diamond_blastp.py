@@ -10,7 +10,7 @@ module_name = "diamond_blastp"
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-assembly", help="Assembly file. Only fasta supported",required=True)
+	parser.add_argument("-orf", help="Proteinf fasta of ORFs",required=True)
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
 	parser.add_argument("-output", help="Output file, default: types/<db_name_base>/<genome>.<db_name_base>.tsv")
 	parser.add_argument("-db_path", help="CardRes database path",default ="/node8_R10/kintses_lab/databases/cardres/v250203")
@@ -113,7 +113,7 @@ def main(args=None):
 	
 	create_paths(Path(outfile).parent, pargs.db_path, Path(raw_out).parent)
 	if not os.path.isfile(raw_out):
-		run_analysis(genome, pargs.assembly, pargs.db_path, pargs.db_name, raw_out, pargs.threads, container_diamond)
+		run_analysis(genome, pargs.orf, pargs.db_path, pargs.db_name, raw_out, pargs.threads, container_diamond)
 		
 	parse_raw(raw_out, outfile)
 
