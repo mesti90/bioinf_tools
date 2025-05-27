@@ -22,8 +22,8 @@ def run_analysis(assembly, genome, container, workdir):
 
 	# Copy the FASTA file into the working directory (since script writes relative to it)
 	rel_fasta = os.path.join(workdir, os.path.basename(assembly))
-	if not os.path.isfile(rel_fasta):
-		shutil.copy2(assembly, rel_fasta)
+	if not os.path.islink(rel_fasta) and not os.path.exists(rel_fasta):
+		os.symlink(os.path.abspath(assembly), rel_fasta)
 
 	# Call the script from inside the working dir with the local FASTA filename
 	cwd = os.getcwd()
