@@ -244,6 +244,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 			"serotypefinder": Tool(name="serotypefinder", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir, "serotypefinder", "serotypefinder_db"), docker_provider="mesti90", docker_source="serotypefinder", docker_version="1.0", container_dir = container_dir),
 			"papG": Tool(name="papG", module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), container_dir=container_dir, aa=True, db_path=os.path.join(db_dir,"E_coli_genes","papG"), db_name="papG.dmnd", threads=threads, outtype="str"),
 			"ectyper": Tool(name="ectyper", assembly=unzipped_assembly, genome=genome, docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", container_dir = container_dir),
+			"clermontyping": Tool(name="clermontyping", assembly=unzipped_assembly, genome=genome, docker_provider="mesti90", docker_source="clermontyping", docker_version="1.0", container_dir = container_dir),
 			"clb": Tool(name="clb", module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"),  container_dir=container_dir, db_path=os.path.join(db_dir,"E_coli_genes","colibactin"), db_name="clb.dmnd", threads=threads, outtype="str"),
 			"fimH": Tool(name="fimH", module_name="detect_protein_variants", orf=orf, genome=genome, container_dir=container_dir, db_path=os.path.join(db_dir, "E_coli_genes","fimH"), db_name="fimH.mature.dmnd",gene="fimH",gene_seq="fimH.mature.faa",variants="N70S,S78N",docker_provider=("buchfink","staphb",), docker_source=("diamond","mafft",), docker_version=("2.1.11", "7.526",),threads=threads),
 		}
@@ -888,6 +889,7 @@ def collect_typing_results(pargs, default_tools, typedir, resdir, typing_table, 
 	frequent_types = os.path.join(resdir, f"3_{pargs.prefix}_typing_results_filtered_frequent_types.tsv")
 	typing_table_with_metadata = os.path.join(resdir, f"0_{pargs.prefix}_typing_results.metadata.tsv")
 	if pargs.species == "ecoli":
+		mkdir_force("Statistics")
 		stat_table = "Statistics/merged_stats.tsv"
 		collect_results_for_tool(tool_name="stats", tool_output="Statistics/*.stats.tsv", tool_outtype="tsv", samples=all_samples, outtable=stat_table, typedir=typedir, prefix=pargs.prefix)
 		table1 = "Metadata/biosamples.dates.locations.tsv"

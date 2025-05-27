@@ -33,7 +33,8 @@ class CommandResult:
 		self.stdout = stdout
 		self.stderr = stderr
 
-def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, singularity_cmd="exec", onscreen=False):
+def run_command(cmd, container=None, bind=None, outfile=None, errfile=None, singularity_cmd="exec", onscreen=False, **kwargs):
+
 	"""
 	Prints and executes cmd, always capturing stdout and stderr.
 
