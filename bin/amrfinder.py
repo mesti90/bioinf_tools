@@ -3,6 +3,7 @@ import os
 import shutil
 import argparse
 from pathlib import Path
+import numpy as np
 
 module_name = "amrfinder"
 
@@ -23,11 +24,21 @@ def parse_args(args=None):
 def run_analysis(assembly, tmpdir, db_name, threads, amr_raw, container):
 	run_command(f"amrfinder -n {assembly} -O {db_name} --threads {threads} -q -o {amr_raw}", container)
 
-def parse_result(amr_raw, outfile): #TODO
-	df = pd.read_csv(amr_raw, sep="\t")
-	grouped = df.groupby("Class")["Element symbol"].apply(lambda x: "|".join(x.unique())).reset_index().T
-	grouped.to_csv(outfile, sep="\t", index=False, header=None)
-	msg(f"Ready with {outfile}")
+def parse_result(amr_raw, outfile):
+	df = pd.read_csv(amr_raw, sep="\t").fillna("")
+	categories = defaultdict(set)
+	
+	for _,row in df.iterrows():
+		for categ in row["Subclass"].split("/"):
+			categories[categ].add(row["Element symbol"])
+	
+	category_names = sorted(categories.keys())
+	
+	with open(outfile, "w") as g:
+		wtr = csv.writer(g, delimiter="\t")
+		wtr.writerow([categ.lower() for categ in category_names]  + ["all_subclasses"])
+		wtr.writerow([";".join(categories[categ]) for categ in category_names] + [";".join(category_names).lower()])
+	print(f"Ready with {outfile}")
 
 def check_install(container):
 	return check_install_general("amrfinder", "-h", container=container)
