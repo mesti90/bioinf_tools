@@ -4,6 +4,7 @@ import os
 import shutil
 import argparse
 from pathlib import Path
+import pandas as pd
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
@@ -15,6 +16,7 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="Database path",default = "/node8_R10/kintses_lab/databases/mlst/mlst_db/")
 	parser.add_argument("-db_name", help="Database (e.g. ecoli or ecoli_2)", required=True)
 	parser.add_argument("-container", help="Singularity container for executing script")
+	parser.add_argument("-translate", help="Optional translation table with columns: ST, CC, phylotype")
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
@@ -37,7 +39,7 @@ def install_database(db_path=None,db_name="",container=None):
 def run_analysis(assembly, tmpdir, db_path, db_name, container):
 	run_command(f"mlst -i {assembly} -x -p {db_path} -o {tmpdir} -t {tmpdir} -s {db_name} -q", container = container)
 
-def parse_raw_mlst(mlst_result_txt, output):
+def parse_raw_mlst(mlst_result_txt, output, translate=None):
 	with open(mlst_result_txt) as f:
 		st = "NA"
 		for line in f:
@@ -49,8 +51,36 @@ def parse_raw_mlst(mlst_result_txt, output):
 			###elif line.startswith("Nearest"):
 			###	st = f"Near:{line.split()[-1]}"
 			###	break
-	with open(output, "w") as g:
-		g.write(st)
+	
+	st = st.replace("*","")
+	
+	if translate is None:
+		with open(output, "w") as g:
+			g.write(st)
+		return
+	
+	try:
+		df = pd.read_csv(translate, sep="\t", dtype=str)
+		columns = df.columns.tolist()
+		if st != "NA":
+			match = df[df["ST"] == st]
+			if not match.empty:
+				row = match.iloc[0].to_dict()
+			else:
+				row = {"ST": st}
+		else:
+			row = {"ST": "NA"}
+	except Exception:
+		columns = ["ST"]
+		row = {"ST": st}
+	
+	full_row = {col: row.get(col, "") for col in columns }
+
+	# Write full row (header + data)
+	with open(output, "w", newline="") as g:
+		writer = csv.DictWriter(g, fieldnames=columns, delimiter="\t", extrasaction="ignore")
+		writer.writeheader()
+		writer.writerow(full_row)
 
 
 def check_install(container):
@@ -78,7 +108,7 @@ def main(args=None):
 	if not all ([os.path.isfile(path) for path in [mlst_tmp_out_tab, mlst_tmp_out_txt]]):
 		run_analysis(pargs.assembly, tmpdir, pargs.db_path, pargs.db_name, pargs.container)
 	
-	parse_raw_mlst(mlst_tmp_out_txt, outfile)
+	parse_raw_mlst(mlst_tmp_out_txt, outfile, translate=pargs.translate)
 
 if __name__ == "__main__":
 	main()

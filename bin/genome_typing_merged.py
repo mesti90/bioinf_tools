@@ -201,11 +201,24 @@ def read_sample_table(filepath, exclude_file=None, sep="\t"):
 	msg(f"Processing {len(samples)} samples",onscreen=True,color=Color.YELLOW)
 	return samples
 
+
+def get_enabled_tool_templates(tool_templates, species, db_overrides):
+	enabled = {
+		name: params for name, params in tool_templates.items()
+		if params.get("allowed_species") is None or species in params["allowed_species"]
+	}
+	if species in db_overrides:
+		for name, dbname in db_overrides[species].items():
+			if name in enabled:
+				enabled[name]["db_name"] = dbname
+	return enabled
+
 def set_tools(species=None, sample=None,threads=1, selected_tools=None):
-	genome = sample.genome if sample else ""
-	assembly = sample.assembly if sample else ""
-	unzipped_assembly = sample.unzipped_assembly if sample else ""
-	orf = sample.orf if sample else ""
+	genome = getattr(sample, "genome", "")
+	assembly = getattr(sample, "assembly", "")
+	unzipped_assembly = getattr(sample, "unzipped_assembly", "")
+	orf = getattr(sample, "orf", "")
+	
 	container_dir = CONTAINER_DIR
 	db_dir = "/node8_R10/kintses_lab/databases"
 	
@@ -238,7 +251,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 		"fimH": dict(module_name="detect_protein_variants", orf=orf, genome=genome, db_path=f"{db_dir}/E_coli_genes/fimH", db_name="fimH.mature.dmnd", gene="fimH", gene_seq="fimH.mature.faa", variants="N70S,S78N", docker_provider=("buchfink", "staphb"), docker_source=("diamond", "mafft"), docker_version=("2.1.11", "7.526"), threads=threads, allowed_species={"ecoli"}),
 		
 		#Cutibacterium acnes specific
-		
+		"hyl": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/Cutibacterium_acnes/genes/hyl", db_name="hyl.dmnd", threads=threads, outtype="str", allowed_species={"cuti"}),
 	}
 	
 	
@@ -260,41 +273,28 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 			"mlst": "cacnes",
 		}
 	}
+	
+	if species == "cuti":
+		tool_templates["mlst"]["translate"] = f"{db_dir}/Cutibacterium_acnes/phylotypes/st_cc_phylo.tsv"
 
-	# Step 1: filter tools for species
-	enabled_tool_templates = {
-	name: params for name, params in tool_templates.items()
-	if params.get("allowed_species") is None or species in params["allowed_species"]
-	}
-
-	# Step 2: apply DB overrides to filtered set
-	if species in db_overrides:
-		for tool, dbname in db_overrides[species].items():
-			if tool in enabled_tool_templates:
-				enabled_tool_templates[tool]["db_name"] = dbname
-
-	# Step 3: instantiate only those tools
+	# filter tools for species
+	enabled_tool_templates = get_enabled_tool_templates(tool_templates, species, db_overrides)
+	
 	all_tools = {
-	name: Tool(name=name, container_dir=container_dir, **params)
-	for name, params in enabled_tool_templates.items()
+		name: Tool(name=name, container_dir=container_dir, **params)
+		for name, params in enabled_tool_templates.items()
 	}
-
+	
+	
 	if hasattr(sample, "tools_to_run"):
-		tools_to_return = {
-			name: all_tools[name] for name in sample.tools_to_run
-			if name in all_tools and all_tools[name].is_allowed_for(species)
-		}
+		tool_names = sample.tools_to_run
 	elif selected_tools:
-		tools_to_return = {
-			name: all_tools[name] for name in selected_tools
-			if name in all_tools and all_tools[name].is_allowed_for(species)
-		}
+		tool_names = selected_tools
 	else:
-		tools_to_return = {
-			name: tool for name, tool in all_tools.items()
-			if tool.is_allowed_for(species)
-		}
+		tool_names = list(all_tools)
 
+	tools_to_return = {name: all_tools[name] for name in tool_names if name in all_tools}
+	
 	# ---- Inject orf_predict if needed ----
 	if any(getattr(tool, "orf", False) for tool in tools_to_return.values()):
 		if "orf_predict" not in tools_to_return:
