@@ -52,7 +52,7 @@ def parse_raw_mlst(mlst_result_txt, output, translate=None):
 			###	st = f"Near:{line.split()[-1]}"
 			###	break
 	
-	st = st.replace("*","")
+	st = st.replace("*","").replace("?","")
 	
 	if translate is None:
 		with open(output, "w") as g:

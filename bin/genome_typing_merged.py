@@ -276,6 +276,8 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	
 	if species == "cuti":
 		tool_templates["mlst"]["translate"] = f"{db_dir}/Cutibacterium_acnes/phylotypes/st_cc_phylo.tsv"
+		tool_templates["mlst"]["outtype"] = "tsv"
+		
 
 	# filter tools for species
 	enabled_tool_templates = get_enabled_tool_templates(tool_templates, species, db_overrides)
@@ -793,9 +795,9 @@ def run_analysis(tools, pending_samples, pargs, typedir):
 
 
 def merge_all_results(tools, outtable, samples=None, force=False, typedir="types", prefix="samples"):
-	if not force and os.path.isfile(outtable):
-		msg(f"Skip merging, as {outtable} exists")
-		return
+	#!if not force and os.path.isfile(outtable):
+	#!	msg(f"Skip merging, as {outtable} exists")
+	#!	return
 	msg(f"Merging all typing results", onscreen=True, color = Color.YELLOW)
 	merged_df = None
 	for tool in tools:
