@@ -12,7 +12,7 @@ def parse_args(args=None):
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 	parser.add_argument("-assembly", help="Assembly file. Might be only fasta",required=True)
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-output", help="Output file, default: types/mlst/<genome>.mlst.<db>.tsv")
+	parser.add_argument("-output", help="Output file, default: types/amrfinder/<genome>.amrfinder.tsv")
 	parser.add_argument("-tmp",help="Temporary dir, default=temp/amrfinder")
 	parser.add_argument("-db_name", help="Amrfinder database (Escherichia etc.)", required=True)
 	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/amr_1.0.sif")

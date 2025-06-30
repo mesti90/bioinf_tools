@@ -23,6 +23,7 @@ from Bio import Phylo
 import matplotlib.pyplot as plt
 
 CONTAINER_DIR = "/node8_R10/kintses_lab/containers"
+DATABASE_DIR = "/node8_R10/kintses_lab/databases"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -220,7 +221,7 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	orf = getattr(sample, "orf", "")
 	
 	container_dir = CONTAINER_DIR
-	db_dir = "/node8_R10/kintses_lab/databases"
+	db_dir = DATABASE_DIR
 	
 	tool_templates = {
 		# Common tools (all species)
@@ -249,9 +250,14 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 		"clermontyping": dict(assembly=unzipped_assembly, genome=genome, docker_provider="mesti90", docker_source="clermontyping", docker_version="1.0", outtype="str", allowed_species={"ecoli"}),
 		"clb": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/E_coli_genes/colibactin", db_name="clb.dmnd", threads=threads, outtype="str", allowed_species={"ecoli"}),
 		"fimH": dict(module_name="detect_protein_variants", orf=orf, genome=genome, db_path=f"{db_dir}/E_coli_genes/fimH", db_name="fimH.mature.dmnd", gene="fimH", gene_seq="fimH.mature.faa", variants="N70S,S78N", docker_provider=("buchfink", "staphb"), docker_source=("diamond", "mafft"), docker_version=("2.1.11", "7.526"), threads=threads, allowed_species={"ecoli"}),
+		"ec_k_typer": dict(module_name="kaptive", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir,"E_coli_genes","EC-K-typing","DB","EC-K-typing_group2and3_v1.3.gbk"), docker_provider="staphb", docker_source="kaptive", docker_version="3.0.0b6", allowed_species={"ecoli"}, outfile=f"types/ec_k_typer/{genome}.ec_k_typer.tsv", tmpdir="temp/ec_k_typer", outtype="str"),
+
+		
+		
 		
 		#Cutibacterium acnes specific
 		"hyl": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/Cutibacterium_acnes/genes/hyl", db_name="hyl.dmnd", threads=threads, outtype="str", allowed_species={"cuti"}),
+		"barrnap": dict(module_name="barrnap", assembly=unzipped_assembly, genome=genome, docker_provider=("mesti90","staphb"), docker_source=("barrnap","seqkit"), docker_version=("1.0","2.10.0"), threads=threads, outtype="fna", tmp=f"temp/16S", output=f"types/16S/{genome}.16S_rRNA.fna", allowed_species={"cuti"}),
 	}
 	
 	
