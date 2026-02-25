@@ -26,6 +26,9 @@ CONTAINER_DIR = "/node8_R10/kintses_lab/containers"
 DATABASE_DIR = "/node8_R10/kintses_lab/databases"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
+def init_logging(logdir,projectname):
+	logging.basicConfig(format='%(asctime)s. %(levelname)s:%(message)s', filename=os.path.join(logdir,f"{Path(__file__).stem}_{projectname}_{time.strftime('%Y%m%d%H%M%S')}.log"), level=logging.INFO) #Ez ele nem kerulhet logging (msg/sysexec) parancs!!!
+	logging.Formatter(fmt='%(asctime)s',datefmt="%Y")
 
 
 def log_memory(tag=""):
@@ -42,26 +45,89 @@ gc.set_threshold(500, 5, 5)
 
 
 def parse_args(args=None):
-	"""Parse cmdline arguments"""
-	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-	parser.add_argument("-n","--threads", help="Number of threads, if you run kraken, maximum: 8 (to avoid KRAKEN memory overhead)", type=int, default=8)
-	parser.add_argument("-s","--samples", help="List of samples", default="samples.tsv")
-	parser.add_argument("--species", choices=["ecoli","stapha","cuti"], required=True,  help="Specify the species: ecoli or stapha or cuti")
-	parser.add_argument("-exclude_samples", help="List of samples to exclude")
-	parser.add_argument("-threads_per_sample", help="Threads allowed for one sample. Note that threads_per_sample * threads is maximum 48", type=int, default=4)
-	#parser.add_argument("-kraken_threads",help="Maximum number of kraken instances", type=int, default=8)
-	parser.add_argument("-t","--tools", help="Comma-separated list of tools to use", type=lambda x: x.split(','), default=None)
-	parser.add_argument("-debug", help="Debug", action="store_true")
-	parser.add_argument("-p","--prefix", help="Prefix for output files", default="samples")
-	parser.add_argument("-f","--force",help="Force overwriting typing table",action='store_true')
-	
-	#Optional module-specific flags
-	parser.add_argument("--typing", help="Run typing module only", action="store_true")
-	parser.add_argument("--collect", help="Run result collection only", action="store_true")
-	parser.add_argument("--tree", help="Run tree construction only", action="store_true")
+	"""Parse command-line arguments."""
+	parser = argparse.ArgumentParser(
+		formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+		description="Run genomic typing and analysis pipeline."
+	)
 
-	
+	# --- General settings ---
+	general = parser.add_argument_group("General settings")
+	general.add_argument(
+		"-s", "--samples",
+		help="List of samples (TSV file).",
+		default="samples.tsv"
+	)
+	general.add_argument(
+		"--species",
+		choices=["ecoli", "stapha", "cuti", "klebsi"],
+		required=True,
+		help="Specify the species: ecoli, stapha, or cuti."
+	)
+	general.add_argument(
+		"-exclude_samples",
+		help="List of samples to exclude."
+	)
+	general.add_argument(
+		"-p", "--prefix",
+		help="Prefix for output files.",
+		default="samples"
+	)
+	general.add_argument(
+		"-f", "--force",
+		help="Force overwriting typing table.",
+		action="store_true"
+	)
+	general.add_argument(
+		"-debug",
+		help="Enable debug mode.",
+		action="store_true"
+	)
+
+	# --- Parallelization settings ---
+	parallel = parser.add_argument_group("Parallelization settings")
+	parallel.add_argument(
+		"-n", "--threads",
+		help="Number of threads (max 8 for Kraken to avoid memory overhead).",
+		type=int,
+		default=8
+	)
+	parallel.add_argument(
+		"-threads_per_sample",
+		help="Threads allowed per sample (threads_per_sample * threads ≤ 48).",
+		type=int,
+		default=4
+	)
+
+	# --- Tool selection ---
+	tools = parser.add_argument_group("Tool selection")
+	tools.add_argument(
+		"-t", "--tools",
+		help="Comma-separated list of tools to use.",
+		type=lambda x: x.split(','),
+		default=None
+	)
+
+	# --- Pipeline modules ---
+	modules = parser.add_argument_group("Pipeline modules")
+	modules.add_argument(
+		"--typing",
+		help="Run typing module only.",
+		action="store_true"
+	)
+	modules.add_argument(
+		"--collect",
+		help="Run result collection only.",
+		action="store_true"
+	)
+	modules.add_argument(
+		"--tree",
+		help="Run tree construction only.",
+		action="store_true"
+	)
+
 	return parser.parse_args(args)
+
 
 def setup_environment():
 	"""Set up the environment by dynamically modifying sys.path and importing basic_functions globally."""
@@ -225,12 +291,12 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	
 	tool_templates = {
 		# Common tools (all species)
-		"genomic_stats": dict(assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4"),
-		"defensefinder": dict(assembly=unzipped_assembly, genome=genome, threads=threads, db_path=f"{db_dir}/defensefinder", docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0"),
-		"orf_predict": dict(assembly=unzipped_assembly, genome=genome, output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", outtype="-"),
-		"cardresblast": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), aa=True, db_path=f"{db_dir}/cardres/v250203", db_name="cardres.dmnd", threads=threads, outtype="str"),
-		"kraken": dict(assembly=unzipped_assembly, genome=genome, db_path=f"{db_dir}/kraken2", db_name="bacteria_v230502", threads=threads, docker_provider="staphb", docker_source="kraken2", docker_version="2.1.3"),
-		"genomad": dict(assembly=assembly, genome=genome, db_path=f"{db_dir}/genomad/genomad_v1.7", threads=threads, docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1"),
+		"genomic_stats": dict(assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4", allowed_species={"ecoli", "stapha", "cuti"}),
+		"defensefinder": dict(assembly=unzipped_assembly, genome=genome, threads=threads, db_path=f"{db_dir}/defensefinder", docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", allowed_species={"ecoli", "stapha", "cuti"}),
+		"orf_predict": dict(assembly=unzipped_assembly, genome=genome, output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", outtype="-", allowed_species={"ecoli", "stapha", "cuti", "klebsi"}),
+		"cardresblast": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), aa=True, db_path=f"{db_dir}/cardres/v250203", db_name="cardres.dmnd", threads=threads, outtype="str", allowed_species={"ecoli", "stapha", "cuti"}),
+		"kraken": dict(assembly=unzipped_assembly, genome=genome, db_path=f"{db_dir}/kraken2", db_name="bacteria_v230502", threads=threads, docker_provider="staphb", docker_source="kraken2", docker_version="2.1.3", allowed_species={"ecoli", "stapha", "cuti"}),
+		"genomad": dict(assembly=assembly, genome=genome, db_path=f"{db_dir}/genomad/genomad_v1.7", threads=threads, docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", allowed_species={"ecoli", "stapha", "cuti"}),
 
 		# DB-dependent tools
 		"busco": dict(assembly=unzipped_assembly, genome=genome, db_path=f"{db_dir}/busco", db_name="*", threads=threads, docker_provider="ezlabgva", docker_source="busco", docker_version="v5.8.2_cv1", outtype="str"),
@@ -250,9 +316,11 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 		"clermontyping": dict(assembly=unzipped_assembly, genome=genome, docker_provider="mesti90", docker_source="clermontyping", docker_version="1.0", outtype="str", allowed_species={"ecoli"}),
 		"clb": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/E_coli_genes/colibactin", db_name="clb.dmnd", threads=threads, outtype="str", allowed_species={"ecoli"}),
 		"fimH": dict(module_name="detect_protein_variants", orf=orf, genome=genome, db_path=f"{db_dir}/E_coli_genes/fimH", db_name="fimH.mature.dmnd", gene="fimH", gene_seq="fimH.mature.faa", variants="N70S,S78N", docker_provider=("buchfink", "staphb"), docker_source=("diamond", "mafft"), docker_version=("2.1.11", "7.526"), threads=threads, allowed_species={"ecoli"}),
+		"membrane_proteins": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/E_coli_genes/membrane_proteins", db_name="membrane_proteins.dmnd", threads=threads, outtype="str", allowed_species={"ecoli"}, add_aligned_seqs=1),
 		"ec_k_typer": dict(module_name="kaptive", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir,"E_coli_genes","EC-K-typing","DB","EC-K-typing_group2and3_v1.3.gbk"), docker_provider="staphb", docker_source="kaptive", docker_version="3.0.0b6", allowed_species={"ecoli"}, outfile=f"types/ec_k_typer/{genome}.ec_k_typer.tsv", tmpdir="temp/ec_k_typer", outtype="str"),
-
 		
+		#Klebsiella pneumoniae specific
+		#"capsulefinder": dict(module_name="capsulefinder", orf=orf, docker_provider="gempasteur", docker_source="macsyfinder", docker_version="2.1.6"
 		
 		
 		#Cutibacterium acnes specific
@@ -1000,8 +1068,8 @@ def main(args=None):
 		run_typing_pipeline(pargs, tools, typing_table, typedir, all_samples)
 	if do_collect:
 		collect_typing_results(pargs, default_tools, typedir, resdir, typing_table, filtered_table, all_samples)
-	#if do_tree:
-	#	create_tree(pargs, filtered_table)
+	if do_tree:
+		create_tree(pargs, filtered_table)
 
 
 	

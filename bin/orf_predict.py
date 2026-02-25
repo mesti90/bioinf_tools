@@ -4,22 +4,25 @@ import os
 import shutil
 import argparse
 from pathlib import Path
+from Bio import SeqIO
 
 def parse_args(args=None):
 	"""Parse cmdline arguments"""
 	parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 	parser.add_argument("-assembly", help="Assembly file. Only fasta supported",required=True)
 	parser.add_argument("-genome", help="Genome name. Default: basename of the assembly file")
-	parser.add_argument("-output", help="Output file, default: proteins/<genome>.faa.gz")
+	parser.add_argument("-output", help="Output file, default: proteins/<genome>.faa")
 	parser.add_argument("-threads", help="Number of threads", default=1, type=int)
-	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/emboss_1.0.sif")
+	parser.add_argument("-container", help="Singularity container for executing script",default="/node10_R10/vasarhelyib/docker/emboss_6.6.0.sif")
+	parser.add_argument("-maxsize", help="Maximum nt size of ORF, passed to getorf", default=90000, type=int)
+	parser.add_argument("-max_ambig", help="Maximum ratio of ambiguous AAs (something between 0 and 1", default=0.01, type=float)
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
 	
 def run_analysis(assembly, outfile, container):
 	if not os.path.isfile(outfile):
-		run_command(f"getorf {assembly} {outfile}", container = container)
+		run_command(f"getorf {assembly} {outfile} -find 1", container = container)
 
 def check_install(container):
 	return check_install_general("getorf", "-h", container=container)
