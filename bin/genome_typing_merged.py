@@ -62,7 +62,7 @@ def parse_args(args=None):
 		"--species",
 		choices=["ecoli", "stapha", "cuti", "klebsi"],
 		required=True,
-		help="Specify the species: ecoli, stapha, or cuti."
+		help="Specify the species: ecoli, stapha, cuti or klebsi."
 	)
 	general.add_argument(
 		"-exclude_samples",
@@ -292,11 +292,11 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 	tool_templates = {
 		# Common tools (all species)
 		"genomic_stats": dict(assembly=assembly, genome=genome, docker_provider="staphb", docker_source="seqtk", docker_version="1.4", allowed_species={"ecoli", "stapha", "cuti"}),
-		"defensefinder": dict(assembly=unzipped_assembly, genome=genome, threads=threads, db_path=f"{db_dir}/defensefinder", docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", allowed_species={"ecoli", "stapha", "cuti"}),
-		"orf_predict": dict(assembly=unzipped_assembly, genome=genome, output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", outtype="-", allowed_species={"ecoli", "stapha", "cuti", "klebsi"}),
+		"defensefinder": dict(assembly=unzipped_assembly, genome=genome, threads=threads, db_path=f"{db_dir}/defensefinder", docker_provider="mesti90", docker_source="defensefinder", docker_version="1.0", allowed_species={"ecoli", "stapha", "cuti","klebsi"}),
+		"orf_predict": dict(assembly=unzipped_assembly, genome=genome, output=orf, docker_provider="staphb", docker_source="emboss", docker_version="6.6.0", outtype="-", allowed_species={"ecoli", "stapha", "cuti"}),
 		"cardresblast": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), aa=True, db_path=f"{db_dir}/cardres/v250203", db_name="cardres.dmnd", threads=threads, outtype="str", allowed_species={"ecoli", "stapha", "cuti"}),
 		"kraken": dict(assembly=unzipped_assembly, genome=genome, db_path=f"{db_dir}/kraken2", db_name="bacteria_v230502", threads=threads, docker_provider="staphb", docker_source="kraken2", docker_version="2.1.3", allowed_species={"ecoli", "stapha", "cuti"}),
-		"genomad": dict(assembly=assembly, genome=genome, db_path=f"{db_dir}/genomad/genomad_v1.7", threads=threads, docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", allowed_species={"ecoli", "stapha", "cuti"}),
+		"genomad": dict(assembly=assembly, genome=genome, db_path=f"{db_dir}/genomad/genomad_v1.7", threads=threads, docker_provider="antoniopcamargo", docker_source="genomad", docker_version="1.8.1", allowed_species={"ecoli", "stapha", "cuti", "klebsi"}),
 
 		# DB-dependent tools
 		"busco": dict(assembly=unzipped_assembly, genome=genome, db_path=f"{db_dir}/busco", db_name="*", threads=threads, docker_provider="ezlabgva", docker_source="busco", docker_version="v5.8.2_cv1", outtype="str"),
@@ -315,12 +315,15 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 		"ectyper": dict(assembly=unzipped_assembly, genome=genome, docker_provider="hunyaa", docker_source="ectyper", docker_version="1.0", allowed_species={"ecoli"}),
 		"clermontyping": dict(assembly=unzipped_assembly, genome=genome, docker_provider="mesti90", docker_source="clermontyping", docker_version="1.0", outtype="str", allowed_species={"ecoli"}),
 		"clb": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/E_coli_genes/colibactin", db_name="clb.dmnd", threads=threads, outtype="str", allowed_species={"ecoli"}),
-		"fimH": dict(module_name="detect_protein_variants", orf=orf, genome=genome, db_path=f"{db_dir}/E_coli_genes/fimH", db_name="fimH.mature.dmnd", gene="fimH", gene_seq="fimH.mature.faa", variants="N70S,S78N", docker_provider=("buchfink", "staphb"), docker_source=("diamond", "mafft"), docker_version=("2.1.11", "7.526"), threads=threads, allowed_species={"ecoli"}),
+		"fimH": dict(module_name="detect_protein_variants", orf=orf, genome=genome, db_path=f"{db_dir}/E_coli_genes/fimH", db_name="fimH.mature.dmnd", gene="fimH", gene_seq="fimH.mature.faa", variants="N70S,S78N,G73A,G73W,G73E,G73R,T158P,T158A,R166S,R166C,R166H", docker_provider=("buchfink", "staphb"), docker_source=("diamond", "mafft"), docker_version=("2.1.11", "7.526"), threads=threads, allowed_species={"ecoli"}),
 		"membrane_proteins": dict(module_name="diamond_blastp", orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/E_coli_genes/membrane_proteins", db_name="membrane_proteins.dmnd", threads=threads, outtype="str", allowed_species={"ecoli"}, add_aligned_seqs=1),
+		"AIEC": dict(module_name="ecoli_aiec_typing", variant_file=f"types/fimH/{genome}.fimH.tsv", genome=genome, rules=['G73A', 'G73W', 'G73E', 'G73R', 'T158P', 'T158A', 'R166S', 'R166C', 'R166H'], allowed_species={"ecoli"}, outfile=f"types/aiec/{genome}.AIEC.tsv", outtype="str"),
 		"ec_k_typer": dict(module_name="kaptive", assembly=unzipped_assembly, genome=genome, db_path=os.path.join(db_dir,"E_coli_genes","EC-K-typing","DB","EC-K-typing_group2and3_v1.3.gbk"), docker_provider="staphb", docker_source="kaptive", docker_version="3.0.0b6", allowed_species={"ecoli"}, outfile=f"types/ec_k_typer/{genome}.ec_k_typer.tsv", tmpdir="temp/ec_k_typer", outtype="str"),
 		
 		#Klebsiella pneumoniae specific
 		#"capsulefinder": dict(module_name="capsulefinder", orf=orf, docker_provider="gempasteur", docker_source="macsyfinder", docker_version="2.1.6"
+		"kleborate": dict(module_name="kleborate", assembly=unzipped_assembly, genome=genome,  docker_provider="staphb", docker_source="kleborate", docker_version="2.4.1",threads=threads, allowed_species={"klebsi"}, outtype="str"),
+		#TODO: create module "kleborate" with command: f"kleborate -a {assembly} --all -o {klebo_out}"
 		
 		
 		#Cutibacterium acnes specific
@@ -345,6 +348,10 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 		"cuti": {
 			"busco": "propionibacteriaceae_odb12",
 			"mlst": "cacnes",
+		},
+		"klebsi": {
+			"busco": "enterobacteriaceae_odb12",
+			"mlst": "klebsiella_pneumoniae",
 		}
 	}
 	
@@ -661,7 +668,8 @@ def filter_table(typing_table, filtered_table, species):
 
 	# Add the coverage condition only for "ecoli"
 	if species == "ecoli":
-		rules &= df_cleaned['Average Coverage'].astype(float) >= 25  # Minimum coverage threshold
+		if 'Average Coverage' in df_cleaned.columns:
+			rules &= df_cleaned['Average Coverage'].astype(float) >= 25  # Minimum coverage threshold
 
 	df_filtered = df_cleaned[rules].copy()
 
@@ -690,7 +698,10 @@ def filter_table(typing_table, filtered_table, species):
 
 	# Step 5: Apply custom duplicate filtering
 	df_keep = df_sorted[df_sorted["_keep"] == 1]  # Always keep these rows
-	df_remaining = df_sorted[df_sorted["_keep"] != 1].drop_duplicates(subset=["BioSample"], keep="first")
+	if "BioSample" in df_sorted.columns:
+		df_remaining = df_sorted[df_sorted["_keep"] != 1].drop_duplicates(subset=["BioSample"], keep="first")
+	else:
+		df_remaining = df_sorted[df_sorted["_keep"] != 1]
 
 	# Merge back SPA genomes with the filtered dataset
 	df_final = pd.concat([df_spa_keep, df_keep, df_remaining]).drop(columns=["_priority", "_keep"], errors="ignore")
@@ -716,28 +727,28 @@ def create_prevalence_table(intable, outtable, frequent_types, species):
 		raise ValueError("Invalid species. Use 'ecoli' or 'stapha'.")
 
 	# Create prevalence table by counting occurrences
-	prevalence_table = df.pivot_table(index='country', columns='combined_type', aggfunc='size', fill_value=0)
-	prevalence_table["Total"] = prevalence_table.sum(axis=1)
-	prevalence_table.loc["Total"] = prevalence_table.sum()
+	if "country" in df.columns:
+		prevalence_table = df.pivot_table(index='country', columns='combined_type', aggfunc='size', fill_value=0)
+		prevalence_table["Total"] = prevalence_table.sum(axis=1)
+		prevalence_table.loc["Total"] = prevalence_table.sum()
+		# Save full prevalence table
+		prevalence_table.to_csv(outtable, sep="\t")
+		msg(f"Ready with {outtable}", onscreen=True, color=Color.CYAN)	
 
-	# Save full prevalence table
-	prevalence_table.to_csv(outtable, sep="\t")
-	msg(f"Ready with {outtable}", onscreen=True, color=Color.CYAN)
+		# Extract frequent types (at least 10 occurrences)
+		frequent_types_df = prevalence_table.loc["Total"].drop("Total", errors="ignore").reset_index()
+		frequent_types_df = frequent_types_df.rename(columns={"index": "combined_type", "Total": "count"})
 
-	# Extract frequent types (at least 10 occurrences)
-	frequent_types_df = prevalence_table.loc["Total"].drop("Total", errors="ignore").reset_index()
-	frequent_types_df = frequent_types_df.rename(columns={"index": "combined_type", "Total": "count"})
+		# Apply filtering conditions
+		frequent_types_df = frequent_types_df[
+			(frequent_types_df["count"] >= 10) &  # Keep only types occurring at least 10 times
+			(~frequent_types_df["combined_type"].str.contains(r'\|', na=False)) &  # Remove rows with "|"
+			(~frequent_types_df["combined_type"].str.contains("nan", na=False))  # Remove rows with "nan"
+		].sort_values(by="count", ascending=False)
 
-	# Apply filtering conditions
-	frequent_types_df = frequent_types_df[
-		(frequent_types_df["count"] >= 10) &  # Keep only types occurring at least 10 times
-		(~frequent_types_df["combined_type"].str.contains(r'\|', na=False)) &  # Remove rows with "|"
-		(~frequent_types_df["combined_type"].str.contains("nan", na=False))  # Remove rows with "nan"
-	].sort_values(by="count", ascending=False)
-
-	# Save frequent types table
-	frequent_types_df.to_csv(frequent_types, sep="\t", index=False)
-	msg(f"Ready with {frequent_types}", onscreen=True, color=Color.CYAN)
+		# Save frequent types table
+		frequent_types_df.to_csv(frequent_types, sep="\t", index=False)
+		msg(f"Ready with {frequent_types}", onscreen=True, color=Color.CYAN)
 
 
 
@@ -1006,9 +1017,9 @@ def collect_typing_results(pargs, default_tools, typedir, resdir, typing_table, 
 		mkdir_force("Statistics")
 		stat_table = "Statistics/merged_stats.tsv"
 		collect_results_for_tool(tool_name="stats", tool_output="Statistics/*.stats.tsv", tool_outtype="tsv", samples=all_samples, outtable=stat_table, typedir=typedir, prefix=pargs.prefix)
-		table1 = "Metadata/biosamples.dates.locations.tsv"
-		table2 = "Metadata/urinary.selected_biosamples.sources_and_keywords.20250307.tsv"
-		tables_to_merge = [(stat_table, "Genome",),(table1,"BioSample",),(table2,"BioSample")]
+		#table1 = "Metadata/biosamples.dates.locations.tsv"
+		#table2 = "Metadata/urinary.selected_biosamples.sources_and_keywords.20250307.tsv"
+		tables_to_merge = [(stat_table, "Genome",)] #,(table1,"BioSample",),(table2,"BioSample")]
 		
 	elif pargs.species == "stapha":
 		table1 = "Metadata/genomes_biosamples.tsv"

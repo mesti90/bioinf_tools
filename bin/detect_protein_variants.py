@@ -21,6 +21,7 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="Path of ref gene fasta and dmnd")
 	parser.add_argument("-variants", help="Variant list (e.g. N70S,S78N)")
 	parser.add_argument("-output",  help="TSV output file. Default: <genome>.<gene>.variants.tsv")
+	parser.add_argument("-aa_output", help="TSV with amino acid at queried coordinates")
 	parser.add_argument("-threads", type=int, default=1)
 	parser.add_argument("-container", help="Singularity container for executing script")
 	args = filter_args(parser, args)
@@ -35,9 +36,9 @@ def run_mafft(in_fasta, out_file, container):
 
 def parse_variant_string(v):
 	if "del" in v:
-		return v[:-6], int(v[1:-6])-1, "del"
+		return v[:-6], int(v[1:-6]), "del"
 	else:
-		return v[0], int(v[1:-1])-1, v[-1]
+		return v[0], int(v[1:-1]), v[-1]
 
 def save_alignment_and_mutations(query_aln, ref_aln, aln_table_path, mutation_path, ref_start=1):
 	ref_pos = ref_start - 1
@@ -113,11 +114,13 @@ def parse_blast_file(blast_out, aln_path, aln_file, mutation_file,  gene_faa, re
 	else: 
 		with open(blast_out) as f:
 			rdr = csv.reader(f, delimiter="\t")
+			orf_seqs = SeqIO.to_dict(SeqIO.parse(args.orf, "fasta"))
+			ref_seqs = SeqIO.to_dict(SeqIO.parse(gene_faa, "fasta"))
+			
 			for row in rdr:
-				if not row or row[0].startswith("#") or len(row) < 2:
+				if not row or len(row) < 2 or row[0].startswith("#") or row[0].lower() == "qseqid":
 					continue
-				orf_seqs = SeqIO.to_dict(SeqIO.parse(args.orf, "fasta"))
-				ref_seqs = SeqIO.to_dict(SeqIO.parse(gene_faa, "fasta"))
+
 				tmp_fa = f"{aln_path}.in"
 				with open(tmp_fa, "w") as g:
 					g.write(f">query\n{orf_seqs[row[0]].seq}\n>ref\n{ref_seqs[row[1]].seq}\n")
@@ -128,25 +131,58 @@ def parse_blast_file(blast_out, aln_path, aln_file, mutation_file,  gene_faa, re
 					msg(f"✅ Completed processing {args.genome} against {ref_name}. Results: {args.output}", onscreen=True)
 					return
 
-def read_variants(mutation_file, variants, gene_name, output):
+def read_variants(mutation_file, variants, gene_name, variant_output, aa_output):
+	# requested positions
+	coord_to_ref = {}
+	for v in variants:
+		ref, pos, _ = parse_variant_string(v)
+		if pos not in coord_to_ref:
+			coord_to_ref[pos] = ref
+	
+	coords = coord_to_ref.keys()
+	
 	renamed_variants = {v: f"{gene_name}:{v}" for v in variants}
-	outrow = {v: "Missing gene" for v  in renamed_variants.values()}
-	renamed_variant_names = list(renamed_variants.values())
+	variant_row = {k: "Missing gene" for k in renamed_variants.values()}
+	aa_row = {v: "Missing gene" for v in variants}
+
 	if os.path.isfile(mutation_file):
 		df = pd.read_csv(mutation_file, sep="\t")
-		if set(df.columns) == set(["Ref","Pos","Alt"]):
-			variant_list = ["".join([row["Ref"],str(row["Pos"]),row["Alt"]]) for _,row in df.iterrows()]
-			for variant in variants:
-				renamed_variant = renamed_variants[variant]
-				if variant in variant_list:
-					outrow[renamed_variant] = 1
-				else:
-					outrow[renamed_variant] = 0
-	with open(output, "w") as g:
-		wtr = csv.DictWriter(g, delimiter="\t", fieldnames=renamed_variant_names)
-		wtr.writeheader()
-		wtr.writerow(outrow)
 		
+		if list(df.columns) == ["Pos", "Ref", "Alt"]:
+			# ---------- variant table ----------
+			variant_set = {f"{r.Ref}{r.Pos}{r.Alt}" for _, r in df.iterrows()}
+			
+			for v in variants:
+				variant_row[renamed_variants[v]] = int(v in variant_set)
+
+			# ---------- AA table ----------
+			observed = {}
+			for _, r in df.iterrows():
+				observed[int(r.Pos)] = r.Alt
+
+			for v in variants:
+				ref, pos, alt = parse_variant_string(v)
+				aa_row[v] = observed.get(pos, ref)
+
+	# write variant prevalence
+	with open(variant_output, "w") as f:
+		w = csv.DictWriter(
+			f,
+			delimiter="\t",
+			fieldnames=list(renamed_variants.values())
+		)
+		w.writeheader()
+		w.writerow(variant_row)
+
+	# write AA table
+	with open(aa_output, "w") as f:
+		w = csv.DictWriter(
+			f,
+			delimiter="\t",
+			fieldnames=variants
+		)
+		w.writeheader()
+		w.writerow(aa_row)
 
 def main(args=None):
 	args = parse_args(args)
@@ -161,7 +197,10 @@ def main(args=None):
 	if not args.output:
 		args.output = os.path.join(outdir, f"{args.genome}.{args.gene}.variants.tsv")
 	
-	if os.path.isfile(args.output):
+	if not args.aa_output:
+		args.aa_output = os.path.join( outdir, f"{args.genome}.{args.gene}.aa.tsv" )
+	
+	if os.path.isfile(args.output) and os.path.isfile(args.aa_output):
 		msg(f"{args.output} exists, skip {args.gene} variant detection",onscreen=True)
 		return
 	
@@ -176,7 +215,7 @@ def main(args=None):
 		diamond_blastp.run_analysis(args.genome, args.orf, args.db_path, args.db_name, blast_out, args.threads, args.container['diamond'])
 	if not os.path.isfile(mutation_file):
 		parse_blast_file(blast_out, aln_path, aln_file, mutation_file, gene_faa, ref_name, args)
-	read_variants(mutation_file, variants, args.gene, args.output)
+	read_variants(mutation_file, variants, args.gene, args.output, args.aa_output)
 
 if __name__ == "__main__":
 	main()
