@@ -1012,6 +1012,8 @@ def run_typing_pipeline(pargs, tools, typing_table, typedir, all_samples):
 
 def collect_typing_results(pargs, default_tools, typedir, resdir, typing_table, filtered_table, all_samples):
 	merge_results(default_tools, all_samples, typing_table, pargs.threads, pargs.force, typedir, prefix=pargs.prefix)
+	
+	return # Currently metadata addition is suppressed
 	prevalence_table = os.path.join(resdir, f"2_{pargs.prefix}_typing_results_filtered_prevalence.tsv")
 	frequent_types = os.path.join(resdir, f"3_{pargs.prefix}_typing_results_filtered_frequent_types.tsv")
 	typing_table_with_metadata = os.path.join(resdir, f"0_{pargs.prefix}_typing_results.metadata.tsv")
