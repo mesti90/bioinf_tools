@@ -19,11 +19,14 @@ def parse_args(args=None):
 	parser.add_argument("-gene_seq", help="Reference gene FASTA")
 	parser.add_argument("-db_name", help="Reference gene .dmnd")
 	parser.add_argument("-db_path", help="Path of ref gene fasta and dmnd")
-	parser.add_argument("-variants", help="Variant list (e.g. N70S,S78N)")
+	parser.add_argument("-variants", default=None, help="Optional variant list (e.g. N70S,S78N)")
 	parser.add_argument("-output",  help="TSV output file. Default: <genome>.<gene>.variants.tsv")
+	parser.add_argument("-tmpdir", default="temp")
+	parser.add_argument("-outdir", default="outdir")
 	parser.add_argument("-aa_output", help="TSV with amino acid at queried coordinates")
 	parser.add_argument("-threads", type=int, default=1)
-	parser.add_argument("-container", help="Singularity container for executing script")
+	parser.add_argument("-container", help="Singularity container for executing mafft and diamond", 	default="{'mafft': '/home/vasarhelyib/containers/staphb-mafft.7.526.sif', 'diamond': '/node10_R10/vasarhelyib/containers/buchfink-diamond.2.1.11.sif'}")
+	
 	args = filter_args(parser, args)
 	return parser.parse_args(args)
 
@@ -189,8 +192,8 @@ def main(args=None):
 	args.container = ast.literal_eval(args.container)
 	ref_name = args.gene
 	gene_faa = os.path.join(args.db_path, args.gene_seq)
-	tmpdir = os.path.join("temp",args.gene)
-	outdir = os.path.join("types",args.gene)
+	tmpdir = os.path.join(args.tmpdir, args.gene)
+	outdir = os.path.join(args.outdir, args.gene)
 	tmp_out_base = os.path.join(tmpdir,f"{args.genome}.{args.gene}")
 	create_paths(tmpdir, outdir)
 	
@@ -209,13 +212,15 @@ def main(args=None):
 	aln_path = f"{tmp_out_base}.aln.faa"
 	blast_out = f"{tmp_out_base}.blast.tsv"
 	
-	variants = args.variants.split(",")
-	
 	if not os.path.isfile(blast_out):
-		diamond_blastp.run_analysis(args.genome, args.orf, args.db_path, args.db_name, blast_out, args.threads, args.container['diamond'])
+		diamond_blastp.run_analysis(args.genome, args.orf, args.db_path, args.db_name, blast_out, args.threads, args.container["diamond"])
 	if not os.path.isfile(mutation_file):
 		parse_blast_file(blast_out, aln_path, aln_file, mutation_file, gene_faa, ref_name, args)
-	read_variants(mutation_file, variants, args.gene, args.output, args.aa_output)
+	if args.variants:
+		variants = [v.strip() for v in args.variants.split(",") if v.strip()]
+		read_variants(mutation_file, variants, args.gene, args.output, args.aa_output)
+	
+	
 
 if __name__ == "__main__":
 	main()

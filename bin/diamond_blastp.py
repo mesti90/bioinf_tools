@@ -19,7 +19,7 @@ def parse_args(args=None):
 	parser.add_argument("-db_path", help="CardRes database path",default ="/node8_R10/kintses_lab/databases/cardres/v250203")
 	parser.add_argument("-db_name", help="CardRes database name",default = "cardres.dmnd")
 	parser.add_argument("-threads", help="Number of threads", type=int, default=1)
-	parser.add_argument("-container", help="Singularity container for executing script",default={"diamond":"/node10_R10/vasarhelyib/docker/diamond_version2.1.11.sif","emboss":"/node10_R10/vasarhelyib/docker/emboss_6.6.0.sif"})
+	parser.add_argument("-container", help="Singularity container for executing script",default={"diamond":"/node10_R10/vasarhelyib/containers/buchfink-diamond.2.1.11.sif","emboss":"/node10_R10/vasarhelyib/containers/staphb-emboss.6.6.0.sif"})
 	parser.add_argument("-add_aligned_seqs", help="Add aligned sequences to blast output", type=int, default=0, choices=[0,1])
 	args = filter_args(parser, args)
 	return parser.parse_args(args)

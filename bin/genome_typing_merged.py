@@ -308,6 +308,8 @@ def set_tools(species=None, sample=None,threads=1, selected_tools=None):
 		"spatyper": dict(assembly=unzipped_assembly, genome=genome, db_path=f"{db_dir}/spatyper/spatyper_db_20250226", docker_provider="mesti90", docker_source="spatyper", docker_version="1.0", outtype="str", allowed_species={"stapha"}),
 		"sccmec": dict(assembly=unzipped_assembly, genome=genome, docker_provider="mesti90", docker_source="sccmec", docker_version="1.0", allowed_species={"stapha"}),
 		"cap": dict(orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/S_aureus_genes/cap_genes", db_name="cap_genes.dmnd", threads=threads, allowed_species={"stapha"}),
+		"tar": dict(orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), docker_source=("diamond", "emboss"), docker_version=("2.1.11", "6.6.0"), db_path=f"{db_dir}/S_aureus_genes/tar_genes", db_name="tar_genes.dmnd", threads=threads, allowed_species={"stapha"}),
+		#"mrsa": dict(orf=orf, genome=genome, docker_provider=("buchfink", "staphb"), db_path=f"{db_dir}/S_aureus_genes/mrsa_genes", db_name="mrsa_genes.dmnd", threads=threads, allowed_species={"stapha"}),
 
 		# E. coli-specific
 		"serotypefinder": dict(assembly=unzipped_assembly, genome=genome, db_path=f"{db_dir}/serotypefinder/serotypefinder_db", docker_provider="mesti90", docker_source="serotypefinder", docker_version="1.0", allowed_species={"ecoli"}),

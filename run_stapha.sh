@@ -1,1 +1,1 @@
-python3 /node10_R10/vasarhelyib/bioinf_tools/bin/genome_typing_merged.py --species stapha "$@"
+python3 /node10_R10/vasarhelyib/Git_projects/bioinf_tools/bin/genome_typing_merged.py --species stapha "$@"
