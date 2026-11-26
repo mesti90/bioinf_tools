@@ -57,8 +57,14 @@ How to run?
 
 
 Suggested commands:
+
     python3 bioinf_tools/bin/genome_typing_merged.py -s samples.tsv --species cuti --typing
+
+and
+    
     python3 bioinf_tools/bin/genome_typing_merged.py -s samples.tsv --species cuti --collect
 
 Should also work:
+
     python3 bioinf_tools/bin/genome_typing_merged.py -s samples.tsv --species cuti --typing --collect
+    
