@@ -18,7 +18,7 @@ import gc
 def convert_cmd_to_runcmd(cmd, container=None, bind = None, singularity_cmd = "exec"):
 	"""Converts a command into a Singularity-compatible format if a container is used."""
 	if bind is None:
-		bind = ["/node10_R10","/node8_R10",  "/scratch", "/node8_R10/tmp:/tmp", "/node11_data"]
+		bind = ["/node10_R10","/node8_R10",  "/scratch", "/node8_R10/tmp:/tmp", "/node11_data", "/home"]
 	if isinstance(cmd, str):
 		cmd = cmd.split()
 	if container is not None:
